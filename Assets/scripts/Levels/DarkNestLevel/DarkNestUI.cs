@@ -22,8 +22,16 @@ namespace Yanki.Levels.DarkNestLevel
         private GameObject _howToPlayPanel;
         private GameObject _settingsPanel;
         private GameObject _hudPanel;
+        private GameObject _keypadPanel;
         private GameObject _pausePanel;
         private GameObject _endPanel;
+
+        private Text[] _keypadSlotTexts = new Text[4];
+        private Text _keypadErrorText;
+        private Text _interactPromptText;
+        private GameObject _guideArrowGroup;
+        private RectTransform _guideArrowRotator;
+        private Text _guideArrowLabel;
 
         private Text _titleLogoText;
         private Outline _playBtnOutline;
@@ -92,6 +100,7 @@ namespace Yanki.Levels.DarkNestLevel
             BuildOverlays(canvasGo.transform);
             BuildTitlePanel(canvasGo.transform, controller);
             BuildHudPanel(canvasGo.transform);
+            BuildKeypadPanel(canvasGo.transform, controller);
             BuildPausePanel(canvasGo.transform, controller);
             BuildEndPanel(canvasGo.transform, controller);
 
@@ -336,10 +345,10 @@ namespace Yanki.Levels.DarkNestLevel
             _hudPanel = CreatePanel(root, "HudPanel", new Color(0f, 0f, 0f, 0f));
             _hudPanel.GetComponent<Image>().raycastTarget = false;
 
-            _objectiveText = CreateText(_hudPanel.transform, "ObjText", "ŞATODAKİ HAZİNELERİ BUL & ÇAL", 23, FontStyle.Bold, IceBlue, TextAnchor.UpperLeft);
-            SetRect(_objectiveText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(560, 36), new Vector2(36, -28));
+            _objectiveText = CreateText(_hudPanel.transform, "ObjText", "KISIM 1/3: F ile rakamları bul", 21, FontStyle.Bold, IceBlue, TextAnchor.UpperLeft);
+            SetRect(_objectiveText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(680, 36), new Vector2(36, -28));
 
-            _treasureText = CreateText(_hudPanel.transform, "TreasureText", "HAZİNE: 0 / 5 (Toplam 8)", 20, FontStyle.Normal, GoldColor, TextAnchor.UpperLeft);
+            _treasureText = CreateText(_hudPanel.transform, "TreasureText", "HAZİNE: 0 / 5", 20, FontStyle.Normal, GoldColor, TextAnchor.UpperLeft);
             SetRect(_treasureText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(420, 30), new Vector2(36, -64));
 
             _healthText = CreateText(_hudPanel.transform, "HealthText", "CAN: ♥♥♥", 22, FontStyle.Bold, new Color(1.0f, 0.42f, 0.42f, 0.95f), TextAnchor.UpperLeft);
@@ -374,6 +383,28 @@ namespace Yanki.Levels.DarkNestLevel
             // Center toast notification
             _statusToast = CreateText(_hudPanel.transform, "Toast", "", 26, FontStyle.Bold, SprayTeal, TextAnchor.MiddleCenter);
             SetRect(_statusToast.rectTransform, new Vector2(0.5f, 0.72f), new Vector2(0.5f, 0.72f), new Vector2(720, 44), Vector2.zero);
+
+            // Interact prompt near locked code gate
+            _interactPromptText = CreateText(_hudPanel.transform, "InteractPrompt", "[E] ŞİFRE KONSOLUNU AÇ", 21, FontStyle.Bold, GoldColor, TextAnchor.MiddleCenter);
+            SetRect(_interactPromptText.rectTransform, new Vector2(0.5f, 0.36f), new Vector2(0.5f, 0.36f), new Vector2(460, 40), Vector2.zero);
+            _interactPromptText.gameObject.SetActive(false);
+
+            // Directional guide arrow (top-center) when iron portcullis / exit opens
+            _guideArrowGroup = CreatePanel(_hudPanel.transform, "GuideArrowGroup", new Color(0f, 0f, 0f, 0f));
+            _guideArrowGroup.GetComponent<Image>().raycastTarget = false;
+            SetRect(_guideArrowGroup.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(240, 110), new Vector2(0, -24));
+
+            var arrowRotateGo = new GameObject("ArrowRotator");
+            arrowRotateGo.transform.SetParent(_guideArrowGroup.transform, false);
+            _guideArrowRotator = arrowRotateGo.AddComponent<RectTransform>();
+            SetRect(_guideArrowRotator, new Vector2(0.5f, 0.65f), new Vector2(0.5f, 0.65f), new Vector2(54, 54), Vector2.zero);
+
+            var arrowGlyph = CreateText(arrowRotateGo.transform, "ArrowGlyph", "▲", 42, FontStyle.Bold, SprayTeal, TextAnchor.MiddleCenter);
+            SetRect(arrowGlyph.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(54, 54), Vector2.zero);
+
+            _guideArrowLabel = CreateText(_guideArrowGroup.transform, "ArrowLabel", "KAPI · 10 m", 17, FontStyle.Bold, SprayTeal, TextAnchor.MiddleCenter);
+            SetRect(_guideArrowLabel.rectTransform, new Vector2(0.5f, 0.14f), new Vector2(0.5f, 0.14f), new Vector2(240, 28), Vector2.zero);
+            _guideArrowGroup.SetActive(false);
 
             // Bottom fading controls hint
             var hintGo = new GameObject("HintGroup");
@@ -432,10 +463,92 @@ namespace Yanki.Levels.DarkNestLevel
             menu.onClick.AddListener(controller.ReturnToMainMenu);
         }
 
+        private void BuildKeypadPanel(Transform root, DarkNestLevelController controller)
+        {
+            _keypadPanel = CreatePanel(root, "KeypadPanel", new Color(0f, 0.01f, 0.04f, 0.74f));
+            var card = CreateCardPanel(_keypadPanel.transform, "KeypadCard", new Vector2(460, 560));
+
+            var title = CreateText(card.transform, "KeypadTitle", "DEMİR KAPI ŞİFRESİ", 30, FontStyle.Bold, IceBlue, TextAnchor.MiddleCenter);
+            SetRect(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(420, 44), new Vector2(0, -34));
+
+            var sub = CreateText(card.transform, "KeypadSub", "Duvarlardaki renk sırasına göre rakamları gir", 15, FontStyle.Normal, SoftBlue, TextAnchor.MiddleCenter);
+            SetRect(sub.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(420, 28), new Vector2(0, -68));
+
+            Color[] slotColors =
+            {
+                new Color(0.25f, 1.00f, 0.42f, 1f), // Yeşil
+                new Color(1.00f, 0.86f, 0.22f, 1f), // Sarı
+                new Color(0.86f, 0.36f, 1.00f, 1f), // Mor
+                new Color(0.25f, 0.95f, 1.00f, 1f), // Turkuaz
+            };
+            string[] colorNames = { "YEŞİL", "SARI", "MOR", "TURKUAZ" };
+
+            for (int i = 0; i < 4; i++)
+            {
+                float sx = -132f + i * 88f;
+                var slotBox = CreatePanel(card.transform, $"Slot_{i}", new Color(0.02f, 0.08f, 0.16f, 0.95f));
+                SetRect(slotBox.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(72, 74), new Vector2(sx, -134));
+                var ol = slotBox.AddComponent<Outline>();
+                ol.effectColor = slotColors[i];
+                ol.effectDistance = new Vector2(2f, -2f);
+
+                _keypadSlotTexts[i] = CreateText(slotBox.transform, "Digit", "-", 36, FontStyle.Bold, slotColors[i], TextAnchor.MiddleCenter);
+                SetRect(_keypadSlotTexts[i].rectTransform, new Vector2(0.5f, 0.56f), new Vector2(0.5f, 0.56f), new Vector2(68, 50), Vector2.zero);
+
+                var cLbl = CreateText(slotBox.transform, "ColorLbl", colorNames[i], 11, FontStyle.Bold, slotColors[i], TextAnchor.MiddleCenter);
+                SetRect(cLbl.rectTransform, new Vector2(0.5f, 0.15f), new Vector2(0.5f, 0.15f), new Vector2(70, 18), Vector2.zero);
+            }
+
+            _keypadErrorText = CreateText(card.transform, "KeypadErr", "", 16, FontStyle.Bold, ThreatRed, TextAnchor.MiddleCenter);
+            SetRect(_keypadErrorText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(400, 26), new Vector2(0, -190));
+
+            // 1..9 grid
+            for (int n = 1; n <= 9; n++)
+            {
+                int digit = n;
+                int row = (n - 1) / 3;
+                int col = (n - 1) % 3;
+                float bx = -104f + col * 104f;
+                float by = -240f - row * 66f;
+                var b = CreateButton(card.transform, $"Key_{n}", n.ToString(), new Vector2(92, 54));
+                SetRect(b.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(92, 54), new Vector2(bx, by));
+                b.onClick.AddListener(() => controller.AppendCodeDigit(digit));
+            }
+
+            // Bottom row: SİL, 0, KAPAT
+            var delBtn = CreateButton(card.transform, "Key_Del", "SİL", new Vector2(92, 54));
+            SetRect(delBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(92, 54), new Vector2(-104f, -438f));
+            delBtn.GetComponentInChildren<Text>().fontSize = 18;
+            delBtn.onClick.AddListener(controller.BackspaceCodeDigit);
+
+            var zeroBtn = CreateButton(card.transform, "Key_0", "0", new Vector2(92, 54));
+            SetRect(zeroBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(92, 54), new Vector2(0f, -438f));
+            zeroBtn.onClick.AddListener(() => controller.AppendCodeDigit(0));
+
+            var closeBtn = CreateButton(card.transform, "Key_Close", "KAPAT", new Vector2(92, 54));
+            SetRect(closeBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(92, 54), new Vector2(104f, -438f));
+            closeBtn.GetComponentInChildren<Text>().fontSize = 16;
+            closeBtn.onClick.AddListener(controller.CloseCodeKeypad);
+
+            _keypadPanel.SetActive(false);
+        }
+
+        public void SetKeypadDigits(string entered, string errorMsg = "")
+        {
+            for (int i = 0; i < 4; i++)
+            {
+                if (_keypadSlotTexts[i] != null)
+                    _keypadSlotTexts[i].text = i < entered.Length ? entered[i].ToString() : "-";
+            }
+            if (_keypadErrorText != null)
+                _keypadErrorText.text = errorMsg;
+        }
+
         public void SetState(LevelState state)
         {
             _titlePanel.SetActive(state == LevelState.Title);
-            _hudPanel.SetActive(state == LevelState.Playing);
+            _hudPanel.SetActive(state == LevelState.Playing || state == LevelState.CodeEntry);
+            _keypadPanel.SetActive(state == LevelState.CodeEntry);
             _pausePanel.SetActive(state == LevelState.Paused);
             _endPanel.SetActive(state == LevelState.Victory || state == LevelState.Defeat);
             if (state == LevelState.Title)
@@ -488,10 +601,15 @@ namespace Yanki.Levels.DarkNestLevel
         }
 
         public void UpdateHud(
+            string missionText,
             int stolen,
             int required,
             int total,
             bool exitUnlocked,
+            bool showInteractPrompt,
+            bool showGuideArrow,
+            float arrowAngleDeg,
+            string arrowLabel,
             int health,
             int maxHealth,
             float lastEchoDist,
@@ -503,9 +621,22 @@ namespace Yanki.Levels.DarkNestLevel
             bool shouldFadeHint
         )
         {
-            _objectiveText.text = exitUnlocked ? "ŞATO ÇIKIŞINA KAÇ!" : "ŞATODAKİ HAZİNELERİ BUL & ÇAL";
+            _objectiveText.text = missionText;
             _objectiveText.color = exitUnlocked ? SprayTeal : (threatBlend01 > 0.35f ? ThreatRed : IceBlue);
             _treasureText.text = $"HAZİNE: {stolen} / {required}  (Toplam {total})";
+
+            if (_interactPromptText != null)
+                _interactPromptText.gameObject.SetActive(showInteractPrompt);
+
+            if (_guideArrowGroup != null)
+            {
+                _guideArrowGroup.SetActive(showGuideArrow);
+                if (showGuideArrow)
+                {
+                    _guideArrowRotator.localRotation = Quaternion.Euler(0f, 0f, arrowAngleDeg);
+                    _guideArrowLabel.text = arrowLabel;
+                }
+            }
 
             string hearts = "";
             for (int i = 0; i < maxHealth; i++) hearts += i < health ? "♥" : "♡";

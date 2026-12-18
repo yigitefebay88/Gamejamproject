@@ -22,5 +22,7 @@ namespace Yanki.Core
         public float dotBrightness = 1.0f;
         [Range(0.6f, 2.2f)]
         public float dotSizeScale = 1.0f;
+        public bool useCustomColor = false;
+        public Color customColor = Color.white;
     }
 }

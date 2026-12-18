@@ -69,6 +69,8 @@ namespace Yanki.Core
             public float life;
             public float brightness;
             public bool isRedDot;
+            public bool useCustomColor;
+            public Color customColor;
         }
 
         private struct WaveRingVisual
@@ -540,7 +542,9 @@ namespace Yanki.Core
                 size = size,
                 life = life,
                 brightness = brightnessScale * targetBright,
-                isRedDot = isRedDot || surface == EchoSurfaceType.Owl
+                isRedDot = isRedDot || surface == EchoSurfaceType.Owl,
+                useCustomColor = target != null && target.useCustomColor,
+                customColor = target != null ? target.customColor : Color.white
             });
 
             return surface == EchoSurfaceType.Owl;
@@ -657,7 +661,8 @@ namespace Yanki.Core
                         depth01 = h.depth01,
                         surface = h.surface,
                         brightness = h.brightness,
-                        useCustomColor = false,
+                        useCustomColor = h.useCustomColor,
+                        customColor = h.customColor,
                         isRedDot = h.isRedDot
                     };
                     AdvanceCursor();

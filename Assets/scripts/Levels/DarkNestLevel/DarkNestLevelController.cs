@@ -11,6 +11,7 @@ namespace Yanki.Levels.DarkNestLevel
     {
         Title,
         Playing,
+        CodeEntry,
         Paused,
         Victory,
         Defeat
@@ -48,6 +49,8 @@ namespace Yanki.Levels.DarkNestLevel
 
         private int _stolenCount;
         private bool _exitUnlocked;
+        private bool _part1TreasureGrabbed;
+        private string _enteredCode = "";
         private float _elapsed;
         private float _titleDemoTimer = 0.25f;
         private float _menuEchoCooldown;
@@ -243,12 +246,15 @@ namespace Yanki.Levels.DarkNestLevel
             }
             _stolenCount = 0;
             _exitUnlocked = false;
+            _part1TreasureGrabbed = false;
+            _enteredCode = "";
             _elapsed = 0f;
             _isNewRecord = false;
             _map.ExitZone.SetUnlocked(false);
+            _map.CodeGate?.ResetGate();
             _player.PlaceAt(_map.PlayerSpawnPosition, _map.PlayerSpawnYaw);
             _owl.ResetOwl();
-            _owl.SetActive(true);
+            _owl.SetActive(false);
             _player.SetSprayVisible(true);
             _player.SetControlEnabled(true);
 
@@ -266,10 +272,13 @@ namespace Yanki.Levels.DarkNestLevel
             }
             _stolenCount = 0;
             _exitUnlocked = false;
+            _part1TreasureGrabbed = false;
+            _enteredCode = "";
             _elapsed = 0f;
             _isNewRecord = false;
             _titleDemoTimer = 0.25f;
             _map.ExitZone.SetUnlocked(false);
+            _map.CodeGate?.ResetGate();
             _audio.SetSpraying(false);
             _audio.SetThreatIntensity(0f);
 
@@ -362,20 +371,77 @@ namespace Yanki.Levels.DarkNestLevel
             }
             _stolenCount = 0;
             _exitUnlocked = false;
+            _part1TreasureGrabbed = false;
+            _enteredCode = "";
             _elapsed = 0f;
             _map.ExitZone.SetUnlocked(false);
+            _map.CodeGate?.ResetGate();
             _audio.SetSpraying(false);
             _audio.SetThreatIntensity(0f);
 
             _player.PlaceAt(_map.PlayerSpawnPosition, _map.PlayerSpawnYaw);
             _owl.ResetOwl();
-            _owl.SetActive(true);
+            _owl.SetActive(false);
             _player.SetSprayVisible(true);
             _player.SetControlEnabled(true);
 
             State = LevelState.Playing;
             _ui.SetState(State);
             _player.TriggerWelcomeShout();
+        }
+
+        public void OpenCodeKeypad()
+        {
+            if (State != LevelState.Playing || _map.CodeGate == null || _map.CodeGate.IsUnlocked) return;
+            _enteredCode = "";
+            _ui.SetKeypadDigits("");
+            State = LevelState.CodeEntry;
+            _audio.SetSpraying(false);
+            _player.SetControlEnabled(false);
+            _ui.SetState(State);
+        }
+
+        public void CloseCodeKeypad()
+        {
+            if (State != LevelState.CodeEntry) return;
+            State = LevelState.Playing;
+            _ui.SetState(State);
+            _player.SetControlEnabled(true);
+        }
+
+        public void AppendCodeDigit(int digit)
+        {
+            if (State != LevelState.CodeEntry || _enteredCode.Length >= 4) return;
+            _enteredCode += digit.ToString();
+            _ui.SetKeypadDigits(_enteredCode);
+
+            if (_enteredCode.Length == 4)
+            {
+                string target = $"{_map.GateCodeDigits[0]}{_map.GateCodeDigits[1]}{_map.GateCodeDigits[2]}{_map.GateCodeDigits[3]}";
+                if (_enteredCode == target)
+                {
+                    _map.CodeGate.UnlockAndOpen();
+                    _audio.PlayExitUnlocked();
+                    _owl.SetActive(true);
+                    State = LevelState.Playing;
+                    _ui.SetState(State);
+                    _player.SetControlEnabled(true);
+                    _ui.ShowToast("Şifre doğru! Demir parmaklık açılıyor...", new Color(0.42f, 1.0f, 0.84f, 1f), 3.0f);
+                }
+                else
+                {
+                    _audio.PlayDamage();
+                    _enteredCode = "";
+                    _ui.SetKeypadDigits("", "Hatalı şifre! Duvarları F ile tara.");
+                }
+            }
+        }
+
+        public void BackspaceCodeDigit()
+        {
+            if (State != LevelState.CodeEntry || _enteredCode.Length == 0) return;
+            _enteredCode = _enteredCode.Substring(0, _enteredCode.Length - 1);
+            _ui.SetKeypadDigits(_enteredCode);
         }
 
         private void HandleVictory()
@@ -425,6 +491,7 @@ namespace Yanki.Levels.DarkNestLevel
                 if (kb.escapeKey.wasPressedThisFrame || kb.tabKey.wasPressedThisFrame)
                 {
                     if (State == LevelState.Title) _ui?.CloseMenuSubpanels();
+                    else if (State == LevelState.CodeEntry) CloseCodeKeypad();
                     else if (State == LevelState.Playing) PauseLevel();
                     else if (State == LevelState.Paused) ResumeLevel();
                 }
@@ -432,9 +499,14 @@ namespace Yanki.Levels.DarkNestLevel
                 {
                     TriggerMenuEchoPulse();
                 }
-                if (kb.rKey.wasPressedThisFrame && State != LevelState.Title)
+                if (kb.rKey.wasPressedThisFrame && State != LevelState.Title && State != LevelState.CodeEntry)
                 {
                     RestartLevel();
+                }
+
+                if (State == LevelState.CodeEntry)
+                {
+                    HandleKeypadKeyboardInput(kb);
                 }
             }
 
@@ -467,11 +539,42 @@ namespace Yanki.Levels.DarkNestLevel
 
             CheckTreasuresAndExit();
 
+            bool nearCodeGate = _map.CodeGate != null && !_map.CodeGate.IsUnlocked &&
+                                (Vector3.Distance(_player.transform.position, _map.CodeGate.KeypadPosition) <= 4.4f ||
+                                 Vector3.Distance(_player.transform.position, _map.CodeGate.GateCenterPosition) <= 4.4f);
+
+            if (nearCodeGate && kb != null && kb.eKey.wasPressedThisFrame)
+            {
+                OpenCodeKeypad();
+                return;
+            }
+
+            // Directional guide arrow for opened iron portcullis (Part 1) or final south escape gate
+            bool showGuideArrow = false;
+            float arrowAngleDeg = 0f;
+            string arrowLabel = "";
+
+            if (_exitUnlocked)
+            {
+                showGuideArrow = true;
+                ComputeGuideArrow(_map.ExitPosition, "ÇIKIŞ", out arrowAngleDeg, out arrowLabel);
+            }
+            else if (_map.CodeGate != null && _map.CodeGate.IsUnlocked && _player.transform.position.z < -11.5f)
+            {
+                showGuideArrow = true;
+                ComputeGuideArrow(_map.CodeGate.GateCenterPosition, "DEMİR KAPI", out arrowAngleDeg, out arrowLabel);
+            }
+
             _ui.UpdateHud(
+                GetCurrentMissionText(),
                 _stolenCount,
                 requiredTreasures,
                 _map.Treasures.Count,
                 _exitUnlocked,
+                nearCodeGate,
+                showGuideArrow,
+                arrowAngleDeg,
+                arrowLabel,
                 _player.Health,
                 _player.maxHealth,
                 _player.LastEchoDistance,
@@ -482,6 +585,52 @@ namespace Yanki.Levels.DarkNestLevel
                 _audio.IsMuted,
                 _player.HasMoved && _player.HasShouted && _player.HasSprayed
             );
+        }
+
+        private string GetCurrentMissionText()
+        {
+            if (_map.CodeGate != null && !_map.CodeGate.IsUnlocked)
+                return "KISIM 1/3: F ile duvarlardaki 4 renkli rakamı bul, kapıyı aç";
+            if (!_part1TreasureGrabbed)
+                return "KISIM 1/3: Açılan demir kapıdan geçip ilk hazineyi al";
+            if (_exitUnlocked)
+                return "KISIM 3/3: Güney çıkış kapısından kaç!";
+            if (_stolenCount < 3)
+                return "KISIM 2/3: Salon ve kanatlardaki altın hazineleri topla";
+            return "KISIM 3/3: Kuzey Taht Odası ve kanatlardan kalanları al";
+        }
+
+        private void ComputeGuideArrow(Vector3 targetPos, string prefix, out float uiAngleDeg, out string label)
+        {
+            Vector3 fwd = _mainCam.transform.forward;
+            fwd.y = 0f;
+            if (fwd.sqrMagnitude < 0.001f) fwd = Vector3.forward;
+            fwd.Normalize();
+
+            Vector3 toTarget = targetPos - _player.transform.position;
+            float dist = toTarget.magnitude;
+            toTarget.y = 0f;
+            if (toTarget.sqrMagnitude < 0.001f) toTarget = fwd;
+            toTarget.Normalize();
+
+            float signedAngle = Vector3.SignedAngle(fwd, toTarget, Vector3.up);
+            uiAngleDeg = -signedAngle;
+            label = $"{prefix} · {dist:F0} m";
+        }
+
+        private void HandleKeypadKeyboardInput(Keyboard kb)
+        {
+            if (kb.digit0Key.wasPressedThisFrame || kb.numpad0Key.wasPressedThisFrame) AppendCodeDigit(0);
+            else if (kb.digit1Key.wasPressedThisFrame || kb.numpad1Key.wasPressedThisFrame) AppendCodeDigit(1);
+            else if (kb.digit2Key.wasPressedThisFrame || kb.numpad2Key.wasPressedThisFrame) AppendCodeDigit(2);
+            else if (kb.digit3Key.wasPressedThisFrame || kb.numpad3Key.wasPressedThisFrame) AppendCodeDigit(3);
+            else if (kb.digit4Key.wasPressedThisFrame || kb.numpad4Key.wasPressedThisFrame) AppendCodeDigit(4);
+            else if (kb.digit5Key.wasPressedThisFrame || kb.numpad5Key.wasPressedThisFrame) AppendCodeDigit(5);
+            else if (kb.digit6Key.wasPressedThisFrame || kb.numpad6Key.wasPressedThisFrame) AppendCodeDigit(6);
+            else if (kb.digit7Key.wasPressedThisFrame || kb.numpad7Key.wasPressedThisFrame) AppendCodeDigit(7);
+            else if (kb.digit8Key.wasPressedThisFrame || kb.numpad8Key.wasPressedThisFrame) AppendCodeDigit(8);
+            else if (kb.digit9Key.wasPressedThisFrame || kb.numpad9Key.wasPressedThisFrame) AppendCodeDigit(9);
+            else if (kb.backspaceKey.wasPressedThisFrame) BackspaceCodeDigit();
         }
 
         private void CheckTreasuresAndExit()
@@ -497,6 +646,7 @@ namespace Yanki.Levels.DarkNestLevel
                 {
                     tr.Collect();
                     _stolenCount++;
+                    if (tr.partIndex == 1) _part1TreasureGrabbed = true;
                     _audio.PlayTreasureCollect();
                     _owl.AlertFromTreasureStolen(_player.transform.position);
 

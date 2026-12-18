@@ -18,6 +18,15 @@ namespace Yanki.Levels.DarkNestLevel
         public Vector3 OwlHomePosition { get; private set; }
         public Vector3 ExitPosition { get; private set; }
         public LevelExitZone ExitZone { get; private set; }
+        public CodeGatePortcullis CodeGate { get; private set; }
+        public int[] GateCodeDigits { get; private set; } = new int[4];
+        public Color[] CodeDigitColors { get; private set; } =
+        {
+            new Color(0.25f, 1.00f, 0.42f, 1f), // 1. Rakam: Parlak Yeşil
+            new Color(1.00f, 0.86f, 0.22f, 1f), // 2. Rakam: Altın Sarı
+            new Color(0.86f, 0.36f, 1.00f, 1f), // 3. Rakam: Neon Mor
+            new Color(0.25f, 0.95f, 1.00f, 1f), // 4. Rakam: Turkuaz
+        };
         public Bounds CastleInteriorBounds { get; private set; }
         public List<NestTreasure> Treasures { get; private set; } = new List<NestTreasure>();
         public List<Vector3> OwlPatrolWaypoints { get; private set; } = new List<Vector3>();
@@ -43,7 +52,9 @@ namespace Yanki.Levels.DarkNestLevel
             BuildCornerTowers(blackMat);
             BuildEntryGate(blackMat, waveRingMat);
             BuildCourtyard(blackMat);
+            BuildHiddenCodeDigits(blackMat);
             BuildInteriorWallsAndArches(blackMat);
+            BuildCodeGatePortcullis(blackMat);
             BuildGrandCentralHall(blackMat);
             BuildWestLibraryWing(blackMat);
             BuildEastBanquetWing(blackMat);
@@ -228,6 +239,151 @@ namespace Yanki.Levels.DarkNestLevel
             // Two royal sentinel knight suits greeting entrants at the castle keep approach
             CreateKnightArmor(yard.transform, "YardKnight_L", new Vector3(-8.8f, 0f, -16.8f), 180f, blackMat);
             CreateKnightArmor(yard.transform, "YardKnight_R", new Vector3(8.8f, 0f, -16.8f), 180f, blackMat);
+        }
+
+        private void BuildHiddenCodeDigits(Material blackMat)
+        {
+            var codeRoot = new GameObject("Part1_HiddenCodeDigits");
+            codeRoot.transform.SetParent(transform, false);
+
+            // Generate 4-digit code (distinct or random 0-9) for Part 1 puzzle
+            for (int i = 0; i < 4; i++)
+            {
+                GateCodeDigits[i] = Random.Range(0, 10);
+            }
+
+            // 4 courtyard wall locations — 100% pitch-black until scanned with F!
+            // 1. Yeşil (West courtyard wall facing East)
+            CreateHiddenSonarDigit(codeRoot.transform, "Digit_1_Green", GateCodeDigits[0], CodeDigitColors[0],
+                new Vector3(MinX + 0.25f, 3.0f, -30.5f), Quaternion.Euler(0f, -90f, 0f), blackMat);
+
+            // 2. Altın Sarı (SW Keep wall facing South toward courtyard)
+            CreateHiddenSonarDigit(codeRoot.transform, "Digit_2_Gold", GateCodeDigits[1], CodeDigitColors[1],
+                new Vector3(-13.5f, 3.2f, -13.95f), Quaternion.Euler(0f, 0f, 0f), blackMat);
+
+            // 3. Neon Mor (SE Keep wall facing South toward courtyard)
+            CreateHiddenSonarDigit(codeRoot.transform, "Digit_3_Purple", GateCodeDigits[2], CodeDigitColors[2],
+                new Vector3(13.5f, 3.2f, -13.95f), Quaternion.Euler(0f, 0f, 0f), blackMat);
+
+            // 4. Turkuaz (East courtyard wall facing West)
+            CreateHiddenSonarDigit(codeRoot.transform, "Digit_4_Cyan", GateCodeDigits[3], CodeDigitColors[3],
+                new Vector3(MaxX - 0.25f, 3.0f, -30.5f), Quaternion.Euler(0f, 90f, 0f), blackMat);
+        }
+
+        private static void CreateHiddenSonarDigit(Transform parent, string name, int digit, Color color, Vector3 centerPos, Quaternion rot, Material blackMat)
+        {
+            var root = new GameObject(name);
+            root.transform.SetParent(parent, false);
+            root.transform.position = centerPos;
+            root.transform.rotation = rot;
+
+            // 7-segment layout: a(top), b(top-right), c(bot-right), d(bot), e(bot-left), f(top-left), g(mid)
+            bool[][] segMap =
+            {
+                new[] { true,  true,  true,  true,  true,  true,  false }, // 0
+                new[] { false, true,  true,  false, false, false, false }, // 1
+                new[] { true,  true,  false, true,  true,  false, true  }, // 2
+                new[] { true,  true,  true,  true,  false, false, true  }, // 3
+                new[] { false, true,  true,  false, false, true,  true  }, // 4
+                new[] { true,  false, true,  true,  false, true,  true  }, // 5
+                new[] { true,  false, true,  true,  true,  true,  true  }, // 6
+                new[] { true,  true,  true,  false, false, false, false }, // 7
+                new[] { true,  true,  true,  true,  true,  true,  true  }, // 8
+                new[] { true,  true,  true,  true,  false, true,  true  }, // 9
+            };
+
+            float w = 1.05f;
+            float h = 0.95f;
+            float barThick = 0.24f;
+            float barDepth = 0.22f;
+
+            (Vector3 pos, Vector3 scale)[] segGeoms =
+            {
+                (new Vector3(0f,     h,  0f), new Vector3(w, barThick, barDepth)), // a
+                (new Vector3(w*0.5f, h*0.5f, 0f), new Vector3(barThick, h, barDepth)), // b
+                (new Vector3(w*0.5f,-h*0.5f, 0f), new Vector3(barThick, h, barDepth)), // c
+                (new Vector3(0f,    -h,  0f), new Vector3(w, barThick, barDepth)), // d
+                (new Vector3(-w*0.5f,-h*0.5f,0f), new Vector3(barThick, h, barDepth)), // e
+                (new Vector3(-w*0.5f, h*0.5f,0f), new Vector3(barThick, h, barDepth)), // f
+                (new Vector3(0f,     0f, 0f), new Vector3(w, barThick, barDepth)), // g
+            };
+
+            bool[] activeSegs = segMap[Mathf.Clamp(digit, 0, 9)];
+            for (int s = 0; s < 7; s++)
+            {
+                if (!activeSegs[s]) continue;
+                var seg = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                seg.name = $"Seg_{s}";
+                seg.transform.SetParent(root.transform, false);
+                seg.transform.localPosition = segGeoms[s].pos;
+                seg.transform.localScale = segGeoms[s].scale;
+
+                var mr = seg.GetComponent<MeshRenderer>();
+                mr.sharedMaterial = blackMat;
+                mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                mr.receiveShadows = false;
+
+                var echo = seg.AddComponent<EchoTarget>();
+                echo.surfaceType = EchoSurfaceType.Environment;
+                echo.dotBrightness = 2.15f;
+                echo.dotSizeScale = 1.45f;
+                echo.useCustomColor = true;
+                echo.customColor = color;
+            }
+        }
+
+        private void BuildCodeGatePortcullis(Material blackMat)
+        {
+            var gateObj = new GameObject("Part1_CodePortcullis");
+            gateObj.transform.SetParent(transform, false);
+            gateObj.transform.position = new Vector3(0f, 0f, -13f);
+
+            // Seal West & East courtyard side arches with fixed iron bars so the coded main gate is the key entrance
+            float[] sideCenters = { -25f, 25f };
+            for (int sc = 0; sc < sideCenters.Length; sc++)
+            {
+                float cx = sideCenters[sc];
+                var sideSeal = new GameObject($"SideArchGrille_{sc}");
+                sideSeal.transform.SetParent(gateObj.transform, false);
+                sideSeal.transform.position = new Vector3(cx, 0f, -13f);
+                var sideCol = sideSeal.AddComponent<BoxCollider>();
+                sideCol.center = new Vector3(0f, 4.1f, 0f);
+                sideCol.size = new Vector3(8.0f, 8.2f, 0.2f);
+                for (float bx = -3.2f; bx <= 3.21f; bx += 0.8f)
+                {
+                    CreateBox(sideSeal.transform, $"SideBar_{bx:F1}", new Vector3(cx + bx, 4.1f, -13f), new Vector3(0.14f, 8.2f, 0.22f), blackMat, EchoSurfaceType.Environment, 1.25f);
+                }
+            }
+
+            // Moving central iron portcullis (x in [-6, 6], z = -13)
+            var portcullis = new GameObject("CodePortcullisGrille");
+            portcullis.transform.SetParent(gateObj.transform, false);
+            portcullis.transform.position = new Vector3(0f, 0f, -13f);
+
+            var blockCol = portcullis.AddComponent<BoxCollider>();
+            blockCol.center = new Vector3(0f, 4.6f, 0f);
+            blockCol.size = new Vector3(12.0f, 9.2f, 0.10f);
+
+            for (float bx = -5.2f; bx <= 5.21f; bx += 0.86f)
+            {
+                CreateBox(portcullis.transform, $"CodeBar_{bx:F1}", new Vector3(bx, 4.7f, -13f), new Vector3(0.16f, 8.9f, 0.24f), blackMat, EchoSurfaceType.ExitGate, 1.45f);
+                var spike = CreateBox(portcullis.transform, $"CodeSpike_{bx:F1}", new Vector3(bx, 0.25f, -13f), new Vector3(0.14f, 0.50f, 0.20f), blackMat, EchoSurfaceType.ExitGate, 1.55f);
+                spike.transform.localRotation = Quaternion.Euler(0f, 45f, 0f);
+            }
+            float[] crossYs = { 1.4f, 3.3f, 5.2f, 7.1f };
+            for (int r = 0; r < crossYs.Length; r++)
+            {
+                CreateBox(portcullis.transform, $"CodeCross_{r}", new Vector3(0f, crossYs[r], -13f), new Vector3(11.6f, 0.18f, 0.28f), blackMat, EchoSurfaceType.ExitGate, 1.5f);
+            }
+
+            // Keypad pedestal right beside the left gate tower
+            Vector3 keypadPos = new Vector3(-5.6f, 0f, -14.8f);
+            CreateBox(gateObj.transform, "KeypadPedestal", keypadPos + Vector3.up * 0.65f, new Vector3(0.65f, 1.30f, 0.65f), blackMat, EchoSurfaceType.ExitGate, 1.55f);
+            var padTop = CreateBox(gateObj.transform, "KeypadScreen", keypadPos + new Vector3(0f, 1.38f, -0.05f), new Vector3(0.46f, 0.34f, 0.42f), blackMat, EchoSurfaceType.ExitGate, 1.9f);
+            padTop.transform.localRotation = Quaternion.Euler(-25f, 0f, 0f);
+
+            CodeGate = gateObj.AddComponent<CodeGatePortcullis>();
+            CodeGate.Initialize(portcullis.transform, blockCol, new Vector3(0f, 1.2f, -13f), keypadPos + Vector3.up * 1.2f);
         }
 
         private void BuildInteriorWallsAndArches(Material blackMat)
@@ -523,50 +679,35 @@ namespace Yanki.Levels.DarkNestLevel
             var treasureRoot = new GameObject("CastleTreasures");
             treasureRoot.transform.SetParent(transform, false);
 
-            // 8 royal treasures scattered across ground wings AND the new 2nd-floor balconies!
-            (string name, Vector3 pos, PrimitiveType shape, Vector3 scale)[] items =
+            // Small pedestal right behind the Part 1 code-locked iron portcullis
+            CreateCylinder(treasureRoot.transform, "Part1_TreasurePlinth", new Vector3(0f, 0.45f, -9.6f), 0.95f, 0.90f, blackMat, EchoSurfaceType.Nest, 1.25f);
+
+            // 5 shiny gold jewelry treasures distributed across the 3 castle parts (no aura!)
+            (string name, int part, Vector3 pos, TreasureJewelryKind kind)[] items =
             {
-                ("Prensin Tacı",   new Vector3(0.0f, 1.65f, 36.8f),    PrimitiveType.Cylinder, new Vector3(0.68f, 0.28f, 0.68f)), // Throne Room
-                ("Altın Kadeh",    new Vector3(30.5f, 1.45f, 2.5f),    PrimitiveType.Cylinder, new Vector3(0.48f, 0.52f, 0.48f)), // East Banquet
-                ("Zümrüt Yüzük",   new Vector3(-31.5f, 1.45f, 2.8f),   PrimitiveType.Sphere,   new Vector3(0.58f, 0.58f, 0.58f)), // West Library
-                ("Kraliyet Asası", new Vector3(-32.0f, 1.55f, 34.0f),  PrimitiveType.Cylinder, new Vector3(0.26f, 0.92f, 0.26f)), // NW Gallery
-                ("Yakut Kalkan",   new Vector3(32.0f, 1.55f, 33.0f),   PrimitiveType.Cube,     new Vector3(0.76f, 0.82f, 0.24f)), // NE Armory
-                ("Gümüş Sandık",   new Vector3(-30.5f, 1.25f, -26.5f), PrimitiveType.Cube,     new Vector3(0.78f, 0.52f, 0.56f)), // SW Courtyard
-                ("Ay Küresi",      new Vector3(-14.3f, 6.25f, 14.2f),  PrimitiveType.Sphere,   new Vector3(0.62f, 0.62f, 0.62f)), // 2F West Balcony
-                ("Antik Tılsım",   new Vector3(14.3f, 6.25f, 14.2f),   PrimitiveType.Cube,     new Vector3(0.56f, 0.72f, 0.28f)), // 2F East Balcony
+                ("Altın Mührü Yüzük", 1, new Vector3(0.0f, 1.35f, -9.6f),  TreasureJewelryKind.GoldRing),   // Part 1 reward behind code gate
+                ("Kraliyet Kadehi",   2, new Vector3(30.5f, 1.35f, 2.5f),  TreasureJewelryKind.GoldGoblet), // Part 2 East Banquet
+                ("Altın Tılsım",      2, new Vector3(-31.5f, 1.35f, 2.8f), TreasureJewelryKind.GoldAmulet), // Part 2 West Library
+                ("Prensin Tacı",      3, new Vector3(0.0f, 1.55f, 36.8f),  TreasureJewelryKind.GoldCrown),  // Part 3 Throne Room
+                ("Hazine Sandığı",    3, new Vector3(32.0f, 1.35f, 33.0f), TreasureJewelryKind.GoldChest),  // Part 3 NE Armory
             };
 
             for (int i = 0; i < items.Length; i++)
             {
                 var def = items[i];
-                var go = GameObject.CreatePrimitive(def.shape);
-                go.name = $"Treasure_{i + 1}_{def.name}";
+                var go = new GameObject($"Treasure_{i + 1}_{def.name}");
                 go.transform.SetParent(treasureRoot.transform, false);
                 go.transform.position = def.pos;
-                go.transform.localScale = def.scale;
-
-                var mr = go.GetComponent<MeshRenderer>();
-                mr.sharedMaterial = blackMat;
-                mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                mr.receiveShadows = false;
-
-                var col = go.GetComponent<Collider>();
-                if (col != null) col.isTrigger = false;
-
-                var echo = go.AddComponent<EchoTarget>();
-                echo.surfaceType = EchoSurfaceType.Treasure;
-                echo.dotBrightness = 2.2f;
-                echo.dotSizeScale = 1.5f;
 
                 var tr = go.AddComponent<NestTreasure>();
-                tr.Initialize(def.name, def.pos, waveRingMat, i * 0.95f);
+                tr.Initialize(def.name, def.part, def.pos, def.kind, i * 0.95f);
                 Treasures.Add(tr);
             }
         }
 
         private void BuildPatrolWaypoints()
         {
-            // Wide sweeping patrol route across all wings AND 2nd-floor skybridge
+            // Owl patrols inside Part 2 & Part 3 (north of the Part 1 code gate)
             OwlPatrolWaypoints.Add(new Vector3(0f, 4.2f, 34f));      // Throne Room
             OwlPatrolWaypoints.Add(new Vector3(0f, 7.6f, 12f));      // North Grand Hall (upper)
             OwlPatrolWaypoints.Add(new Vector3(26f, 3.8f, 10f));     // East Banquet Hall
@@ -574,9 +715,7 @@ namespace Yanki.Levels.DarkNestLevel
             OwlPatrolWaypoints.Add(new Vector3(0f, 4.2f, 22f));      // Throne Approach
             OwlPatrolWaypoints.Add(new Vector3(-28f, 3.8f, 30f));    // NW Gallery
             OwlPatrolWaypoints.Add(new Vector3(-28f, 3.8f, 3f));     // West Library
-            OwlPatrolWaypoints.Add(new Vector3(-25f, 4.0f, -24f));   // SW Courtyard
-            OwlPatrolWaypoints.Add(new Vector3(0f, 4.2f, -20f));     // Courtyard Center
-            OwlPatrolWaypoints.Add(new Vector3(25f, 4.0f, -24f));    // SE Courtyard
+            OwlPatrolWaypoints.Add(new Vector3(0f, 4.2f, -4f));      // Grand Hall South
             OwlPatrolWaypoints.Add(new Vector3(0f, 7.8f, 2.5f));     // Over Central Skybridge
         }
 
