@@ -143,6 +143,7 @@ namespace Yanki.Levels.DarkNestLevel
             _player.PlaceAt(_map.PlayerSpawnPosition, _map.PlayerSpawnYaw);
             _player.mouseSensitivity = Mathf.Clamp(PlayerPrefs.GetFloat(PrefMouseSens, 0.16f), 0.06f, 0.40f);
             _player.SetControlEnabled(false);
+            _player.SetSprayVisible(false);
 
             _player.OnShoutEmitted += r => _audio.PlayHumanShout(r);
             _player.OnWideBurstEmitted += r => _audio.PlayWideShout(r);
@@ -248,6 +249,7 @@ namespace Yanki.Levels.DarkNestLevel
             _player.PlaceAt(_map.PlayerSpawnPosition, _map.PlayerSpawnYaw);
             _owl.ResetOwl();
             _owl.SetActive(true);
+            _player.SetSprayVisible(true);
             _player.SetControlEnabled(true);
 
             State = LevelState.Playing;
@@ -275,6 +277,7 @@ namespace Yanki.Levels.DarkNestLevel
             _owl.SetActive(false);
             _player.PlaceAt(_map.PlayerSpawnPosition, _map.PlayerSpawnYaw);
             _player.SetControlEnabled(false);
+            _player.SetSprayVisible(false);
 
             State = LevelState.Title;
             _ui.SetState(State);
@@ -367,6 +370,7 @@ namespace Yanki.Levels.DarkNestLevel
             _player.PlaceAt(_map.PlayerSpawnPosition, _map.PlayerSpawnYaw);
             _owl.ResetOwl();
             _owl.SetActive(true);
+            _player.SetSprayVisible(true);
             _player.SetControlEnabled(true);
 
             State = LevelState.Playing;
@@ -382,6 +386,7 @@ namespace Yanki.Levels.DarkNestLevel
             _audio.PlayVictory();
             _owl.SetActive(false);
             _player.SetControlEnabled(false);
+            _player.SetSprayVisible(false);
 
             _isNewRecord = _bestTime < 0f || _elapsed < _bestTime;
             if (_isNewRecord)
@@ -402,6 +407,7 @@ namespace Yanki.Levels.DarkNestLevel
             _audio.SetThreatIntensity(0f);
             _owl.SetActive(false);
             _player.SetControlEnabled(false);
+            _player.SetSprayVisible(false);
             _ui.SetEndScreen(false, _elapsed, _stolenCount, _map.Treasures.Count, _player.ShoutsEmitted, _bestTime, false);
             _ui.SetState(State);
         }

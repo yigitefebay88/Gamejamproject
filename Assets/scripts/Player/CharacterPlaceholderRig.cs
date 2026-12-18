@@ -130,6 +130,12 @@ namespace Yanki.Player
             mr.receiveShadows = false;
         }
 
+        public void SetSprayVisible(bool visible)
+        {
+            if (HeldSpraySocket != null)
+                HeldSpraySocket.gameObject.SetActive(visible);
+        }
+
         public void UpdateViewmodel(float moveSpeed01, bool isSpraying, float dt)
         {
             if (HeldSpraySocket == null) return;

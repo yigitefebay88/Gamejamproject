@@ -126,6 +126,11 @@ namespace Yanki.Player
             }
         }
 
+        public void SetSprayVisible(bool visible)
+        {
+            _rig?.SetSprayVisible(visible);
+        }
+
         public void SetControlEnabled(bool enabled)
         {
             _controlEnabled = enabled;
