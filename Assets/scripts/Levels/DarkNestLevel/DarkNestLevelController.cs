@@ -505,7 +505,8 @@ namespace Yanki.Levels.DarkNestLevel
                         _exitUnlocked = true;
                         _map.ExitZone.SetUnlocked(true);
                         _audio.PlayExitUnlocked();
-                        _ui.ShowToast("Şato kapısı açıldı! Çıkışa kaç!", new Color(0.42f, 1.0f, 0.84f, 1f), 3.0f);
+                        _owl.HearShout(_map.ExitPosition, 60f);
+                        _ui.ShowToast("Demir parmaklık gürültüyle kalktı! Çıkışa kaç!", new Color(0.42f, 1.0f, 0.84f, 1f), 3.4f);
                     }
                     else
                     {

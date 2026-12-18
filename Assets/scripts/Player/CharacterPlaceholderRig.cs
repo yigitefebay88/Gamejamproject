@@ -18,10 +18,17 @@ namespace Yanki.Player
         public Transform HeldSpraySocket { get; private set; }
         public Transform SprayNozzle { get; private set; }
 
-        private Vector3 _sprayBaseLocalPos = new Vector3(0.36f, -0.28f, 0.54f);
-        private Quaternion _sprayBaseLocalRot = Quaternion.Euler(-4f, -10f, 0f);
+        private Vector3 _sprayBaseLocalPos = new Vector3(0.35f, -0.27f, 0.56f);
+        private Quaternion _sprayBaseLocalRot = Quaternion.Euler(-5f, -12f, 0f);
         private Material _canBodyMat;
+        private Material _canMetalMat;
+        private Material _canAccentMat;
         private Material _canNozzleMat;
+        private Material _gaugeMat;
+        private Transform _actuatorHead;
+        private Transform _triggerLever;
+        private Transform _gaugeBar;
+        private float _gaugeFullHeight = 0.135f;
         private float _recoil;
         private float _bobPhase;
 
@@ -93,32 +100,113 @@ namespace Yanki.Player
             canRoot.transform.SetParent(parent, false);
 
             Shader unlit = Shader.Find("Universal Render Pipeline/Unlit");
-            _canBodyMat = new Material(unlit != null ? unlit : Shader.Find("BatEcho/BlackOccluder"));
-            _canBodyMat.SetColor("_BaseColor", new Color(0.03f, 0.09f, 0.14f, 1f));
+            if (unlit == null) unlit = Shader.Find("BatEcho/BlackOccluder");
 
-            _canNozzleMat = new Material(unlit != null ? unlit : Shader.Find("BatEcho/BlackOccluder"));
-            _canNozzleMat.SetColor("_BaseColor", new Color(0.18f, 0.58f, 0.65f, 1f));
+            _canBodyMat = new Material(unlit);
+            _canBodyMat.SetColor("_BaseColor", new Color(0.055f, 0.115f, 0.175f, 1f));
 
-            var cylinder = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            cylinder.name = "CanBody";
-            Destroy(cylinder.GetComponent<Collider>());
-            cylinder.transform.SetParent(canRoot.transform, false);
-            cylinder.transform.localPosition = Vector3.zero;
-            cylinder.transform.localScale = new Vector3(0.085f, 0.11f, 0.085f);
-            SetMat(cylinder, _canBodyMat);
+            _canMetalMat = new Material(unlit);
+            _canMetalMat.SetColor("_BaseColor", new Color(0.16f, 0.27f, 0.36f, 1f));
 
-            var cap = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            cap.name = "CanCap";
-            Destroy(cap.GetComponent<Collider>());
-            cap.transform.SetParent(canRoot.transform, false);
-            cap.transform.localPosition = new Vector3(0f, 0.125f, 0f);
-            cap.transform.localScale = new Vector3(0.042f, 0.025f, 0.042f);
-            SetMat(cap, _canNozzleMat);
+            _canAccentMat = new Material(unlit);
+            _canAccentMat.SetColor("_BaseColor", new Color(0.10f, 0.54f, 0.62f, 1f));
+
+            _canNozzleMat = new Material(unlit);
+            _canNozzleMat.SetColor("_BaseColor", new Color(0.28f, 0.85f, 0.88f, 1f));
+
+            _gaugeMat = new Material(unlit);
+            _gaugeMat.SetColor("_BaseColor", new Color(0.38f, 1.0f, 0.88f, 1f));
+
+            // 1. Main pressurized aluminum canister body
+            CreateSprayPart(PrimitiveType.Cylinder, "CanBody", canRoot.transform,
+                Vector3.zero, Quaternion.identity, new Vector3(0.088f, 0.112f, 0.088f), _canBodyMat);
+
+            // 2. Bottom & top crimped metallic rim rings
+            CreateSprayPart(PrimitiveType.Cylinder, "BottomRim", canRoot.transform,
+                new Vector3(0f, -0.108f, 0f), Quaternion.identity, new Vector3(0.095f, 0.012f, 0.095f), _canMetalMat);
+            CreateSprayPart(PrimitiveType.Cylinder, "TopRim", canRoot.transform,
+                new Vector3(0f, 0.106f, 0f), Quaternion.identity, new Vector3(0.096f, 0.011f, 0.096f), _canMetalMat);
+
+            // 3. Textured mid-body grip bands & sleek cyan wing-stripe accent rings
+            CreateSprayPart(PrimitiveType.Cylinder, "GripBand_Low", canRoot.transform,
+                new Vector3(0f, -0.052f, 0f), Quaternion.identity, new Vector3(0.092f, 0.010f, 0.092f), _canAccentMat);
+            CreateSprayPart(PrimitiveType.Cylinder, "GripBand_High", canRoot.transform,
+                new Vector3(0f, 0.056f, 0f), Quaternion.identity, new Vector3(0.092f, 0.008f, 0.092f), _canAccentMat);
+
+            // Stylized owl-wing V-chevron emblem on the side/rear of the canister
+            CreateSprayPart(PrimitiveType.Cube, "WingChevron_L", canRoot.transform,
+                new Vector3(-0.018f, 0.006f, -0.044f), Quaternion.Euler(0f, 20f, 28f), new Vector3(0.036f, 0.009f, 0.006f), _canNozzleMat);
+            CreateSprayPart(PrimitiveType.Cube, "WingChevron_R", canRoot.transform,
+                new Vector3(0.018f, 0.006f, -0.044f), Quaternion.Euler(0f, -20f, -28f), new Vector3(0.036f, 0.009f, 0.006f), _canNozzleMat);
+
+            // 4. Pressurized domed shoulder + valve collar
+            CreateSprayPart(PrimitiveType.Sphere, "ShoulderDome", canRoot.transform,
+                new Vector3(0f, 0.108f, 0f), Quaternion.identity, new Vector3(0.088f, 0.048f, 0.088f), _canMetalMat);
+            CreateSprayPart(PrimitiveType.Cylinder, "ValveCollar", canRoot.transform,
+                new Vector3(0f, 0.132f, 0f), Quaternion.identity, new Vector3(0.048f, 0.012f, 0.048f), _canBodyMat);
+
+            // 5. Rear charge gauge housing & dynamic glowing liquid strip facing player
+            CreateSprayPart(PrimitiveType.Cube, "GaugeFrame", canRoot.transform,
+                new Vector3(0f, -0.002f, -0.044f), Quaternion.identity, new Vector3(0.022f, _gaugeFullHeight + 0.016f, 0.010f), _canMetalMat);
+
+            var gaugeGo = CreateSprayPart(PrimitiveType.Cube, "GaugeLiquidBar", canRoot.transform,
+                new Vector3(0f, -0.002f, -0.049f), Quaternion.identity, new Vector3(0.011f, _gaugeFullHeight, 0.006f), _gaugeMat);
+            _gaugeBar = gaugeGo.transform;
+
+            // 6. Protective spray shroud & ergonomic rear trigger guard
+            CreateSprayPart(PrimitiveType.Cube, "RearShroud", canRoot.transform,
+                new Vector3(0f, 0.145f, -0.032f), Quaternion.Euler(14f, 0f, 0f), new Vector3(0.048f, 0.055f, 0.016f), _canBodyMat);
+            CreateSprayPart(PrimitiveType.Cube, "SideFin_L", canRoot.transform,
+                new Vector3(-0.028f, 0.148f, -0.008f), Quaternion.identity, new Vector3(0.008f, 0.052f, 0.048f), _canMetalMat);
+            CreateSprayPart(PrimitiveType.Cube, "SideFin_R", canRoot.transform,
+                new Vector3(0.028f, 0.148f, -0.008f), Quaternion.identity, new Vector3(0.008f, 0.052f, 0.048f), _canMetalMat);
+
+            // 7. Animated actuator head & nozzle cone (depresses when spraying)
+            var headPivot = new GameObject("ActuatorHead");
+            headPivot.transform.SetParent(canRoot.transform, false);
+            headPivot.transform.localPosition = new Vector3(0f, 0.156f, 0f);
+            _actuatorHead = headPivot.transform;
+
+            CreateSprayPart(PrimitiveType.Cylinder, "ActuatorButton", _actuatorHead,
+                Vector3.zero, Quaternion.identity, new Vector3(0.042f, 0.020f, 0.042f), _canAccentMat);
+            CreateSprayPart(PrimitiveType.Cylinder, "NozzleBarrel", _actuatorHead,
+                new Vector3(0f, 0.004f, 0.028f), Quaternion.Euler(90f, 0f, 0f), new Vector3(0.018f, 0.024f, 0.018f), _canMetalMat);
+            CreateSprayPart(PrimitiveType.Cylinder, "NozzleTip", _actuatorHead,
+                new Vector3(0f, 0.004f, 0.054f), Quaternion.Euler(90f, 0f, 0f), new Vector3(0.024f, 0.010f, 0.024f), _canNozzleMat);
+
+            // 8. Front-top squeeze trigger lever pivot
+            var trigPivot = new GameObject("TriggerLeverPivot");
+            trigPivot.transform.SetParent(canRoot.transform, false);
+            trigPivot.transform.localPosition = new Vector3(0f, 0.146f, -0.022f);
+            _triggerLever = trigPivot.transform;
+            CreateSprayPart(PrimitiveType.Cube, "TriggerLever", _triggerLever,
+                new Vector3(0f, -0.024f, -0.022f), Quaternion.Euler(22f, 0f, 0f), new Vector3(0.016f, 0.056f, 0.010f), _canAccentMat);
+
+            // 9. Side pressurized mini pressure-tubing loop for industrial gadget silhouette
+            CreateSprayPart(PrimitiveType.Cylinder, "SideTube", canRoot.transform,
+                new Vector3(-0.048f, 0.068f, 0.008f), Quaternion.identity, new Vector3(0.012f, 0.068f, 0.012f), _canMetalMat);
+            CreateSprayPart(PrimitiveType.Cube, "SideTubeClamp_L", canRoot.transform,
+                new Vector3(-0.042f, 0.022f, 0.008f), Quaternion.identity, new Vector3(0.018f, 0.012f, 0.016f), _canAccentMat);
+            CreateSprayPart(PrimitiveType.Cube, "SideTubeClamp_H", canRoot.transform,
+                new Vector3(-0.042f, 0.118f, 0.008f), Quaternion.identity, new Vector3(0.018f, 0.012f, 0.016f), _canAccentMat);
 
             var nozzleGo = new GameObject("SprayNozzle");
-            nozzleGo.transform.SetParent(canRoot.transform, false);
-            nozzleGo.transform.localPosition = new Vector3(0f, 0.135f, 0.08f);
+            nozzleGo.transform.SetParent(_actuatorHead, false);
+            nozzleGo.transform.localPosition = new Vector3(0f, 0.004f, 0.072f);
             SprayNozzle = nozzleGo.transform;
+        }
+
+        private static GameObject CreateSprayPart(PrimitiveType prim, string name, Transform parent, Vector3 localPos, Quaternion localRot, Vector3 localScale, Material mat)
+        {
+            var go = GameObject.CreatePrimitive(prim);
+            go.name = name;
+            Destroy(go.GetComponent<Collider>());
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPos;
+            go.transform.localRotation = localRot;
+            go.transform.localScale = localScale;
+            SetMat(go, mat);
+            return go;
         }
 
         private static void SetMat(GameObject go, Material mat)
@@ -138,6 +226,11 @@ namespace Yanki.Player
 
         public void UpdateViewmodel(float moveSpeed01, bool isSpraying, float dt)
         {
+            UpdateViewmodel(moveSpeed01, isSpraying, 1f, dt);
+        }
+
+        public void UpdateViewmodel(float moveSpeed01, bool isSpraying, float charge01, float dt)
+        {
             if (HeldSpraySocket == null) return;
 
             if (moveSpeed01 > 0.05f)
@@ -149,17 +242,44 @@ namespace Yanki.Player
             float targetRecoil = isSpraying ? 1f : 0f;
             _recoil = Mathf.Lerp(_recoil, targetRecoil, 1f - Mathf.Exp(-14f * dt));
 
-            Vector3 recoilPos = new Vector3(0f, -0.01f * _recoil, -0.045f * _recoil);
-            Quaternion recoilRot = Quaternion.Euler(-7f * _recoil, 0f, Mathf.Sin(Time.time * 40f) * 1.2f * _recoil);
+            Vector3 recoilPos = new Vector3(0f, -0.012f * _recoil, -0.048f * _recoil);
+            Quaternion recoilRot = Quaternion.Euler(-8f * _recoil, 0f, Mathf.Sin(Time.time * 42f) * 1.4f * _recoil);
 
             HeldSpraySocket.localPosition = _sprayBaseLocalPos + new Vector3(bobX, bobY, 0f) + recoilPos;
             HeldSpraySocket.localRotation = _sprayBaseLocalRot * recoilRot;
 
+            // Depress actuator head & squeeze trigger lever while spraying
+            if (_actuatorHead != null)
+            {
+                _actuatorHead.localPosition = new Vector3(0f, 0.156f - 0.012f * _recoil, 0f);
+            }
+            if (_triggerLever != null)
+            {
+                _triggerLever.localRotation = Quaternion.Euler(-16f * _recoil, 0f, 0f);
+            }
+
+            // Live charge gauge on the back of the canister
+            float c01 = Mathf.Clamp01(charge01);
+            if (_gaugeBar != null)
+            {
+                float h = Mathf.Max(0.004f, _gaugeFullHeight * c01);
+                _gaugeBar.localScale = new Vector3(0.011f, h, 0.006f);
+                _gaugeBar.localPosition = new Vector3(0f, -0.002f - (_gaugeFullHeight - h) * 0.5f, -0.049f);
+            }
+            if (_gaugeMat != null)
+            {
+                Color lowCol = new Color(1.0f, 0.28f, 0.22f, 1f);
+                Color fullCol = isSpraying
+                    ? new Color(0.72f, 1.0f, 0.96f, 1f)
+                    : new Color(0.32f, 0.96f, 0.86f, 1f);
+                _gaugeMat.SetColor("_BaseColor", Color.Lerp(lowCol, fullCol, Mathf.SmoothStep(0f, 1f, c01)));
+            }
+
             if (_canNozzleMat != null)
             {
                 Color c = isSpraying
-                    ? new Color(0.55f, 1.0f, 0.92f, 1f)
-                    : new Color(0.14f, 0.45f, 0.52f, 1f);
+                    ? new Color(0.70f, 1.0f, 0.95f, 1f)
+                    : new Color(0.24f, 0.78f, 0.84f, 1f);
                 _canNozzleMat.SetColor("_BaseColor", c);
             }
         }

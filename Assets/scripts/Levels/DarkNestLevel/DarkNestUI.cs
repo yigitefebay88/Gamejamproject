@@ -199,7 +199,7 @@ namespace Yanki.Levels.DarkNestLevel
             divider.GetComponent<Image>().raycastTarget = false;
             SetRect(divider.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(680, 2), new Vector2(0, -86));
 
-            AddGuideRow(_howToPlayPanel.transform, "AMAÇ", "Prens Baykuş'un şatosuna dağılmış 7 hazineden 5'ini çal ve güneydeki çıkış kapısından kaç.", -130, GoldColor);
+            AddGuideRow(_howToPlayPanel.transform, "AMAÇ", "Prens Baykuş'un şatosuna ve 2. kat balkonlarına dağılmış 8 hazineden 5'ini çal, demir parmaklık kalkınca güneydeki çıkıştan kaç.", -130, GoldColor);
             AddGuideRow(_howToPlayPanel.transform, "HAREKET", "WASD : Yürü   ·   Shift : Koş   ·   Space : Zıpla   ·   Fare : Bakış", -202, IceBlue);
             AddGuideRow(_howToPlayPanel.transform, "YANKI", "F : İleri uzun yankı   ·   Q : 360° geniş yankı   ·   Adımlar küçük halka yayar", -268, IceBlue);
             AddGuideRow(_howToPlayPanel.transform, "TEHDİT", "Baykuş yaklaştıkça yaydığın mavi noktaların yerine kırmızı noktalar çıkar.", -334, ThreatRed);
@@ -339,7 +339,7 @@ namespace Yanki.Levels.DarkNestLevel
             _objectiveText = CreateText(_hudPanel.transform, "ObjText", "ŞATODAKİ HAZİNELERİ BUL & ÇAL", 23, FontStyle.Bold, IceBlue, TextAnchor.UpperLeft);
             SetRect(_objectiveText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(560, 36), new Vector2(36, -28));
 
-            _treasureText = CreateText(_hudPanel.transform, "TreasureText", "HAZİNE: 0 / 5 (Toplam 7)", 20, FontStyle.Normal, GoldColor, TextAnchor.UpperLeft);
+            _treasureText = CreateText(_hudPanel.transform, "TreasureText", "HAZİNE: 0 / 5 (Toplam 8)", 20, FontStyle.Normal, GoldColor, TextAnchor.UpperLeft);
             SetRect(_treasureText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(420, 30), new Vector2(36, -64));
 
             _healthText = CreateText(_hudPanel.transform, "HealthText", "CAN: ♥♥♥", 22, FontStyle.Bold, new Color(1.0f, 0.42f, 0.42f, 0.95f), TextAnchor.UpperLeft);

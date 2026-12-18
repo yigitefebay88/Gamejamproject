@@ -146,6 +146,31 @@ namespace Yanki.Levels.DarkNestLevel
                 CreateBox(gateRoot.transform, $"GateMerlon_{i}", ExitPosition + new Vector3(i, 10.7f, 0.2f), new Vector3(1.1f, 1.4f, 1.6f), blackMat, EchoSurfaceType.Environment, 1.2f);
             }
 
+            // Iron Portcullis grille sealing the south escape arch until enough treasures are stolen
+            var portcullis = new GameObject("IronPortcullis");
+            portcullis.transform.SetParent(gateRoot.transform, false);
+            portcullis.transform.position = ExitPosition + new Vector3(0f, 0f, 0.2f);
+
+            // Thin central blocking collider (thinner than the forged bars so sonar rays always hit individual iron bars from both sides!)
+            var blockCol = portcullis.AddComponent<BoxCollider>();
+            blockCol.center = new Vector3(0f, 3.2f, 0f);
+            blockCol.size = new Vector3(5.8f, 6.4f, 0.06f);
+
+            // Vertical forged iron bars with pointed bottom spikes (colliders kept ON so sonar draws every bar!)
+            for (int b = -3; b <= 3; b++)
+            {
+                float bx = b * 0.80f;
+                CreateBox(portcullis.transform, $"PortcullisBar_{b}", portcullis.transform.position + new Vector3(bx, 3.35f, 0f), new Vector3(0.14f, 6.0f, 0.20f), blackMat, EchoSurfaceType.ExitGate, 1.48f);
+                var spike = CreateBox(portcullis.transform, $"PortcullisSpike_{b}", portcullis.transform.position + new Vector3(bx, 0.22f, 0f), new Vector3(0.13f, 0.44f, 0.18f), blackMat, EchoSurfaceType.ExitGate, 1.56f);
+                spike.transform.localRotation = Quaternion.Euler(0f, 45f, 0f);
+            }
+            // Horizontal riveted crossbars
+            float[] crossYs = { 1.15f, 2.75f, 4.35f, 5.95f };
+            for (int r = 0; r < crossYs.Length; r++)
+            {
+                CreateBox(portcullis.transform, $"PortcullisCross_{r}", portcullis.transform.position + new Vector3(0f, crossYs[r], 0f), new Vector3(5.7f, 0.16f, 0.24f), blackMat, EchoSurfaceType.ExitGate, 1.52f);
+            }
+
             var exitMarker = new GameObject("ExitZone");
             exitMarker.transform.SetParent(gateRoot.transform, false);
             exitMarker.transform.position = ExitPosition + Vector3.up * 0.7f;
@@ -154,6 +179,7 @@ namespace Yanki.Levels.DarkNestLevel
             echo.dotBrightness = 2.0f;
             ExitZone = exitMarker.AddComponent<LevelExitZone>();
             ExitZone.Initialize(waveRingMat);
+            ExitZone.AttachPortcullis(portcullis.transform, blockCol);
             ExitZone.SetUnlocked(false);
         }
 
@@ -190,6 +216,18 @@ namespace Yanki.Levels.DarkNestLevel
             CreateBox(yard.transform, "GuardCrate_SW", new Vector3(-28f, 0.75f, -34f), new Vector3(2.4f, 1.5f, 2.4f), blackMat, EchoSurfaceType.Environment);
             CreateBox(yard.transform, "AlcoveCrate_SE1", new Vector3(34.5f, 0.6f, -26.5f), new Vector3(1.8f, 1.2f, 5.2f), blackMat, EchoSurfaceType.Environment);
             CreateBox(yard.transform, "AlcoveCrate_SE2", new Vector3(28f, 0.75f, -34f), new Vector3(2.4f, 1.5f, 2.4f), blackMat, EchoSurfaceType.Environment);
+
+            // Arched wall buttresses lining the courtyard outer walls
+            float[] yardButtZs = { -35f, -26.5f, -18f };
+            for (int i = 0; i < yardButtZs.Length; i++)
+            {
+                CreateWallButtress(yard.transform, $"YardButtress_W_{i}", new Vector3(MinX + 0.45f, 0f, yardButtZs[i]), 90f, blackMat);
+                CreateWallButtress(yard.transform, $"YardButtress_E_{i}", new Vector3(MaxX - 0.45f, 0f, yardButtZs[i]), -90f, blackMat);
+            }
+
+            // Two royal sentinel knight suits greeting entrants at the castle keep approach
+            CreateKnightArmor(yard.transform, "YardKnight_L", new Vector3(-8.8f, 0f, -16.8f), 180f, blackMat);
+            CreateKnightArmor(yard.transform, "YardKnight_R", new Vector3(8.8f, 0f, -16.8f), 180f, blackMat);
         }
 
         private void BuildInteriorWallsAndArches(Material blackMat)
@@ -254,25 +292,77 @@ namespace Yanki.Levels.DarkNestLevel
             var hall = new GameObject("GrandCentralHall");
             hall.transform.SetParent(transform, false);
 
-            // Towering symmetrical pillars flanking the royal nave
-            float[] zRows = { -6.5f, 2.5f, 11.5f };
+            const float balconyY = 4.8f;
+            const float deckThick = 0.40f;
+            float deckCenterY = balconyY - deckThick * 0.5f;
+
+            // Towering symmetrical pillars framing the royal nave & supporting the upper balconies
+            float[] zRows = { -6.5f, 11.5f };
             for (int i = 0; i < zRows.Length; i++)
             {
-                CreateCylinder(hall.transform, $"HallPillar_L_{i}", new Vector3(-9.5f, WallHeight * 0.5f, zRows[i]), 1.35f, WallHeight, blackMat, EchoSurfaceType.Environment, 1.15f);
-                CreateCylinder(hall.transform, $"HallPillar_R_{i}", new Vector3(9.5f, WallHeight * 0.5f, zRows[i]), 1.35f, WallHeight, blackMat, EchoSurfaceType.Environment, 1.15f);
+                CreateCylinder(hall.transform, $"HallPillar_L_{i}", new Vector3(-11.2f, WallHeight * 0.5f, zRows[i]), 1.15f, WallHeight, blackMat, EchoSurfaceType.Environment, 1.15f);
+                CreateCylinder(hall.transform, $"HallPillar_R_{i}", new Vector3(11.2f, WallHeight * 0.5f, zRows[i]), 1.15f, WallHeight, blackMat, EchoSurfaceType.Environment, 1.15f);
             }
 
             // Subtle floor runner borders leading north toward the Throne Room
             CreateBox(hall.transform, "CarpetTrim_W", new Vector3(-3.4f, 0.06f, 2.5f), new Vector3(0.35f, 0.12f, 28f), blackMat, EchoSurfaceType.Nest, 1.25f);
             CreateBox(hall.transform, "CarpetTrim_E", new Vector3(3.4f, 0.06f, 2.5f), new Vector3(0.35f, 0.12f, 28f), blackMat, EchoSurfaceType.Nest, 1.25f);
 
-            // Hanging chandelier rings high above the center hall
+            // Hanging chandelier rings high above the central skybridge
             CreateCylinder(hall.transform, "ChandelierChain", new Vector3(0f, 13.5f, 2.5f), 0.25f, 5.2f, blackMat, EchoSurfaceType.Environment, 1.2f);
             CreateCylinder(hall.transform, "ChandelierRing", new Vector3(0f, 10.6f, 2.5f), 3.6f, 0.45f, blackMat, EchoSurfaceType.Nest, 1.28f);
 
-            // Two low stone benches / stealth cover blocks
-            CreateBox(hall.transform, "HallBench_L", new Vector3(-13.5f, 0.65f, 2.5f), new Vector3(1.6f, 1.3f, 5.0f), blackMat, EchoSurfaceType.Environment);
-            CreateBox(hall.transform, "HallBench_R", new Vector3(13.5f, 0.65f, 2.5f), new Vector3(1.6f, 1.3f, 5.0f), blackMat, EchoSurfaceType.Environment);
+            // === 2ND FLOOR BALCONY GALLERIES (West & East) ===
+            // Leaves side-wing ground doors completely open underneath (4.4m headroom!)
+            CreateBox(hall.transform, "BalconyDeck_West", new Vector3(-14.3f, deckCenterY, 2.5f), new Vector3(5.8f, deckThick, 29.4f), blackMat, EchoSurfaceType.Nest, 1.15f);
+            CreateBox(hall.transform, "BalconyDeck_East", new Vector3(14.3f, deckCenterY, 2.5f), new Vector3(5.8f, deckThick, 29.4f), blackMat, EchoSurfaceType.Nest, 1.15f);
+
+            // === CENTRAL SKYBRIDGE connecting West & East balconies (z in [0.1, 4.9]) ===
+            CreateBox(hall.transform, "CentralSkybridge", new Vector3(0f, deckCenterY, 2.5f), new Vector3(22.8f, deckThick, 4.8f), blackMat, EchoSurfaceType.Nest, 1.22f);
+
+            // Four sculpted bridge piers supporting the span underneath
+            CreateCylinder(hall.transform, "BridgePier_WL", new Vector3(-9.4f, (balconyY - deckThick) * 0.5f, 0.65f), 0.62f, balconyY - deckThick, blackMat, EchoSurfaceType.Environment, 1.15f);
+            CreateCylinder(hall.transform, "BridgePier_WR", new Vector3(-9.4f, (balconyY - deckThick) * 0.5f, 4.35f), 0.62f, balconyY - deckThick, blackMat, EchoSurfaceType.Environment, 1.15f);
+            CreateCylinder(hall.transform, "BridgePier_EL", new Vector3(9.4f, (balconyY - deckThick) * 0.5f, 0.65f), 0.62f, balconyY - deckThick, blackMat, EchoSurfaceType.Environment, 1.15f);
+            CreateCylinder(hall.transform, "BridgePier_ER", new Vector3(9.4f, (balconyY - deckThick) * 0.5f, 4.35f), 0.62f, balconyY - deckThick, blackMat, EchoSurfaceType.Environment, 1.15f);
+
+            // Balcony guardrails with clear open junction onto the central skybridge (z in [0.1, 4.9])
+            CreateBalconyRailingZ(hall.transform, "WestRail_S", -11.55f, -12.0f, 0.1f, balconyY, blackMat);
+            CreateBalconyRailingZ(hall.transform, "WestRail_N", -11.55f, 4.9f, 17.0f, balconyY, blackMat);
+            CreateBalconyRailingZ(hall.transform, "EastRail_S", 11.55f, -12.0f, 0.1f, balconyY, blackMat);
+            CreateBalconyRailingZ(hall.transform, "EastRail_N", 11.55f, 4.9f, 17.0f, balconyY, blackMat);
+
+            // Skybridge railings (North full length; South open where twin staircases arrive at |x| in [7.2, 10.6])
+            CreateBalconyRailingX(hall.transform, "BridgeRail_North", 4.72f, -11.4f, 11.4f, balconyY, blackMat);
+            CreateBalconyRailingX(hall.transform, "BridgeRail_SouthC", 0.28f, -7.2f, 7.2f, balconyY, blackMat);
+
+            // === TWIN GRAND STAIRCASES climbing from floor (z=-9.8, y=0) to bridge junction (z=0.1, y=4.8) ===
+            CreateWalkableStaircase(hall.transform, "GrandStair_West", -8.9f, 3.4f, -9.8f, 0.1f, balconyY, blackMat);
+            CreateWalkableStaircase(hall.transform, "GrandStair_East", 8.9f, 3.4f, -9.8f, 0.1f, balconyY, blackMat);
+
+            // Upper balcony treasure pedestals (West & East north alcoves)
+            CreateCylinder(hall.transform, "BalconyPedestal_W", new Vector3(-14.3f, balconyY + 0.40f, 14.2f), 1.15f, 0.80f, blackMat, EchoSurfaceType.Nest, 1.28f);
+            CreateCylinder(hall.transform, "BalconyPedestal_E", new Vector3(14.3f, balconyY + 0.40f, 14.2f), 1.15f, 0.80f, blackMat, EchoSurfaceType.Nest, 1.28f);
+
+            // Low stealth benches tucked neatly under the north balcony alcoves
+            CreateBox(hall.transform, "HallBench_L", new Vector3(-14.2f, 0.65f, 11.5f), new Vector3(1.5f, 1.3f, 4.4f), blackMat, EchoSurfaceType.Environment);
+            CreateBox(hall.transform, "HallBench_R", new Vector3(14.2f, 0.65f, 11.5f), new Vector3(1.5f, 1.3f, 4.4f), blackMat, EchoSurfaceType.Environment);
+
+            // Arched wall buttresses along the upper side walls of the hall
+            float[] buttZs = { -9.5f, 3.8f, 15.8f };
+            for (int i = 0; i < buttZs.Length; i++)
+            {
+                CreateWallButtress(hall.transform, $"HallButtress_W_{i}", new Vector3(-17.0f, 0f, buttZs[i]), 90f, blackMat);
+                CreateWallButtress(hall.transform, $"HallButtress_E_{i}", new Vector3(17.0f, 0f, buttZs[i]), -90f, blackMat);
+            }
+
+            // Suits of knight armor standing sentinel along the grand hall nave & upper balconies
+            CreateKnightArmor(hall.transform, "HallKnight_SW", new Vector3(-5.8f, 0f, -6.5f), 90f, blackMat);
+            CreateKnightArmor(hall.transform, "HallKnight_SE", new Vector3(5.8f, 0f, -6.5f), -90f, blackMat);
+            CreateKnightArmor(hall.transform, "HallKnight_NW", new Vector3(-5.8f, 0f, 11.5f), 90f, blackMat);
+            CreateKnightArmor(hall.transform, "HallKnight_NE", new Vector3(5.8f, 0f, 11.5f), -90f, blackMat);
+            CreateKnightArmor(hall.transform, "BalconyKnight_W", new Vector3(-14.3f, balconyY, -8.5f), 180f, blackMat);
+            CreateKnightArmor(hall.transform, "BalconyKnight_E", new Vector3(14.3f, balconyY, -8.5f), 180f, blackMat);
         }
 
         private void BuildWestLibraryWing(Material blackMat)
@@ -280,18 +370,32 @@ namespace Yanki.Levels.DarkNestLevel
             var lib = new GameObject("WestLibraryWing");
             lib.transform.SetParent(transform, false);
 
-            // Tall bookshelves with wide aisles (>= 5m clearance)
+            // Tall arched bookshelves with visible shelf ledges & wide aisles (>= 5m clearance)
             float[] shelfZs = { -5.5f, 10.5f };
             for (int i = 0; i < shelfZs.Length; i++)
             {
-                CreateBox(lib.transform, $"Bookshelf_W_{i}", new Vector3(-37.5f, 3.6f, shelfZs[i]), new Vector3(2.0f, 7.2f, 8.2f), blackMat, EchoSurfaceType.Environment, 1.12f);
-                CreateBox(lib.transform, $"Bookshelf_Mid_{i}", new Vector3(-24.8f, 3.2f, shelfZs[i]), new Vector3(1.6f, 6.4f, 6.2f), blackMat, EchoSurfaceType.Environment, 1.1f);
+                CreateArchedBookshelf(lib.transform, $"ArchedShelf_W_{i}", new Vector3(-37.5f, 0f, shelfZs[i]), 8.2f, 2.0f, 7.2f, blackMat);
+                CreateArchedBookshelf(lib.transform, $"ArchedShelf_Mid_{i}", new Vector3(-24.8f, 0f, shelfZs[i]), 6.2f, 1.6f, 6.4f, blackMat);
+            }
+
+            // Wall buttresses along the west outer library wall
+            float[] libButtZs = { -9.5f, 2.5f, 14.5f };
+            for (int i = 0; i < libButtZs.Length; i++)
+            {
+                CreateWallButtress(lib.transform, $"LibButtress_{i}", new Vector3(MinX + 0.45f, 0f, libButtZs[i]), 90f, blackMat);
             }
 
             // Central low reading desk where the emerald ring rests nearby
             CreateBox(lib.transform, "ReadingDesk", new Vector3(-31.5f, 0.42f, 2.8f), new Vector3(4.2f, 0.84f, 2.2f), blackMat, EchoSurfaceType.Nest, 1.18f);
             CreateBox(lib.transform, "ReadingBench_S", new Vector3(-31.5f, 0.3f, 0.2f), new Vector3(3.2f, 0.6f, 0.7f), blackMat, EchoSurfaceType.Environment);
             CreateBox(lib.transform, "ReadingBench_N", new Vector3(-31.5f, 0.3f, 5.4f), new Vector3(3.2f, 0.6f, 0.7f), blackMat, EchoSurfaceType.Environment);
+
+            // Fallen & tilted stacks of dusty tomes across the library floor
+            CreateBookStack(lib.transform, "BookStack_1", new Vector3(-34.6f, 0f, -1.6f), 25f, 4, blackMat);
+            CreateBookStack(lib.transform, "BookStack_2", new Vector3(-27.9f, 0f, 6.4f), -40f, 5, blackMat);
+            CreateBookStack(lib.transform, "BookStack_3", new Vector3(-39.6f, 0f, 2.8f), 12f, 3, blackMat);
+            CreateBookStack(lib.transform, "BookStack_4", new Vector3(-29.2f, 0f, -8.8f), 68f, 4, blackMat);
+            CreateBookStack(lib.transform, "BookStack_5", new Vector3(-33.8f, 0f, 14.2f), -18f, 3, blackMat);
         }
 
         private void BuildEastBanquetWing(Material blackMat)
@@ -302,17 +406,30 @@ namespace Yanki.Levels.DarkNestLevel
             // Grand long banquet table (low enough that treasure floating above is effortlessly collected)
             CreateBox(banq.transform, "BanquetTable", new Vector3(30.5f, 0.42f, 2.5f), new Vector3(3.2f, 0.84f, 16.5f), blackMat, EchoSurfaceType.Nest, 1.16f);
 
-            // Side benches along the table (with comfortable walking room)
-            CreateBox(banq.transform, "BanquetBench_W", new Vector3(26.4f, 0.3f, 2.5f), new Vector3(0.85f, 0.6f, 13.5f), blackMat, EchoSurfaceType.Environment);
-            CreateBox(banq.transform, "BanquetBench_E", new Vector3(34.6f, 0.3f, 2.5f), new Vector3(0.85f, 0.6f, 13.5f), blackMat, EchoSurfaceType.Environment);
+            // Tall multi-arm candelabras running down the table (leaving z = 2.5 clear for Altın Kadeh)
+            float[] candZs = { -4.0f, -0.8f, 5.8f, 9.0f };
+            for (int i = 0; i < candZs.Length; i++)
+            {
+                CreateCandelabra(banq.transform, $"BanquetCandelabra_{i}", new Vector3(30.5f, 0.84f, candZs[i]), blackMat);
+            }
+
+            // High-back royal dining chairs flanking both sides of the banquet table
+            float[] chairZs = { -4.5f, -1.8f, 0.9f, 3.6f, 6.3f, 9.0f };
+            for (int i = 0; i < chairZs.Length; i++)
+            {
+                CreateHighBackChair(banq.transform, $"Chair_W_{i}", new Vector3(27.55f, 0f, chairZs[i]), 90f, blackMat);
+                CreateHighBackChair(banq.transform, $"Chair_E_{i}", new Vector3(33.45f, 0f, chairZs[i]), -90f, blackMat);
+            }
 
             // Grand stone fireplace hearth built along the east outer wall
             CreateBox(banq.transform, "FireplaceBase", new Vector3(41.8f, 2.4f, 2.5f), new Vector3(3.0f, 4.8f, 7.6f), blackMat, EchoSurfaceType.Environment, 1.18f);
             CreateBox(banq.transform, "FireplaceChimney", new Vector3(42.5f, 10.2f, 2.5f), new Vector3(2.2f, 11.4f, 4.2f), blackMat, EchoSurfaceType.Environment, 1.12f);
 
-            // Wing columns for vertical scale
+            // Wing columns & arched wall buttresses
             CreateCylinder(banq.transform, "BanquetPillar_S", new Vector3(37.5f, WallHeight * 0.5f, -7.5f), 1.05f, WallHeight, blackMat, EchoSurfaceType.Environment);
             CreateCylinder(banq.transform, "BanquetPillar_N", new Vector3(37.5f, WallHeight * 0.5f, 12.5f), 1.05f, WallHeight, blackMat, EchoSurfaceType.Environment);
+            CreateWallButtress(banq.transform, "BanqButtress_S", new Vector3(MaxX - 0.45f, 0f, -9.5f), -90f, blackMat);
+            CreateWallButtress(banq.transform, "BanqButtress_N", new Vector3(MaxX - 0.45f, 0f, 14.5f), -90f, blackMat);
         }
 
         private void BuildNorthGalleryWing(Material blackMat)
@@ -325,6 +442,11 @@ namespace Yanki.Levels.DarkNestLevel
             CreateCylinder(gal.transform, "GalleryColumn_NW", new Vector3(-24.5f, WallHeight * 0.5f, 27.5f), 1.15f, WallHeight, blackMat, EchoSurfaceType.Environment);
             CreateCylinder(gal.transform, "GalleryColumn_NE", new Vector3(-24.5f, WallHeight * 0.5f, 40.5f), 1.15f, WallHeight, blackMat, EchoSurfaceType.Environment);
             CreateBox(gal.transform, "DisplayCase_W", new Vector3(-40.5f, 1.4f, 32f), new Vector3(2.2f, 2.8f, 6.4f), blackMat, EchoSurfaceType.Environment);
+
+            // Arched gallery buttresses & knight silhouette
+            CreateWallButtress(gal.transform, "GalButtress_1", new Vector3(MinX + 0.45f, 0f, 25f), 90f, blackMat);
+            CreateWallButtress(gal.transform, "GalButtress_2", new Vector3(MinX + 0.45f, 0f, 39f), 90f, blackMat);
+            CreateKnightArmor(gal.transform, "GalleryKnight", new Vector3(-32.0f, 0f, 43.2f), 180f, blackMat);
         }
 
         private void BuildNorthArmoryWing(Material blackMat)
@@ -338,6 +460,12 @@ namespace Yanki.Levels.DarkNestLevel
             CreateBox(arm.transform, "ArmoryChest_1", new Vector3(25.5f, 0.65f, 26.0f), new Vector3(3.2f, 1.3f, 1.8f), blackMat, EchoSurfaceType.Environment);
             CreateCylinder(arm.transform, "ShieldPedestal", new Vector3(32.0f, 0.4f, 33.0f), 1.45f, 0.8f, blackMat, EchoSurfaceType.Nest, 1.25f);
             CreateCylinder(arm.transform, "ArmoryColumn", new Vector3(24.5f, WallHeight * 0.5f, 36.5f), 1.15f, WallHeight, blackMat, EchoSurfaceType.Environment);
+
+            // Armory guard knight suits & wall buttresses
+            CreateKnightArmor(arm.transform, "ArmoryKnight_1", new Vector3(36.2f, 0f, 23.5f), 0f, blackMat);
+            CreateKnightArmor(arm.transform, "ArmoryKnight_2", new Vector3(36.2f, 0f, 41.0f), 180f, blackMat);
+            CreateWallButtress(arm.transform, "ArmButtress_1", new Vector3(MaxX - 0.45f, 0f, 25f), -90f, blackMat);
+            CreateWallButtress(arm.transform, "ArmButtress_2", new Vector3(MaxX - 0.45f, 0f, 39f), -90f, blackMat);
         }
 
         private void BuildThroneRoom(Material blackMat)
@@ -381,6 +509,13 @@ namespace Yanki.Levels.DarkNestLevel
             CreateCylinder(throneRoot.transform, "ThronePillar_R", new Vector3(8.2f, WallHeight * 0.5f, 42.5f), 1.65f, WallHeight, blackMat, EchoSurfaceType.Environment, 1.18f);
             CreateCylinder(throneRoot.transform, "ThronePillar_FL", new Vector3(-13.5f, WallHeight * 0.5f, 24.5f), 1.35f, WallHeight, blackMat, EchoSurfaceType.Environment, 1.12f);
             CreateCylinder(throneRoot.transform, "ThronePillar_FR", new Vector3(13.5f, WallHeight * 0.5f, 24.5f), 1.35f, WallHeight, blackMat, EchoSurfaceType.Environment, 1.12f);
+
+            // Monumental Giant Owl Statue perched behind the royal throne
+            CreateGiantOwlStatue(throneRoot.transform, "GiantOwlStatue", new Vector3(0f, 0f, 44.6f), blackMat);
+
+            // Royal honor-guard knight suits flanking the throne dais approach
+            CreateKnightArmor(throneRoot.transform, "ThroneKnight_L", new Vector3(-6.2f, 0f, 27.6f), 180f, blackMat);
+            CreateKnightArmor(throneRoot.transform, "ThroneKnight_R", new Vector3(6.2f, 0f, 27.6f), 180f, blackMat);
         }
 
         private void BuildScatteredTreasures(Material blackMat, Material waveRingMat)
@@ -388,16 +523,17 @@ namespace Yanki.Levels.DarkNestLevel
             var treasureRoot = new GameObject("CastleTreasures");
             treasureRoot.transform.SetParent(transform, false);
 
-            // 7 royal treasures scattered across all wings of the Prince Owl's castle
+            // 8 royal treasures scattered across ground wings AND the new 2nd-floor balconies!
             (string name, Vector3 pos, PrimitiveType shape, Vector3 scale)[] items =
             {
-                ("Prensin Tacı",   new Vector3(0.0f, 1.65f, 36.8f),   PrimitiveType.Cylinder, new Vector3(0.68f, 0.28f, 0.68f)),
-                ("Altın Kadeh",    new Vector3(30.5f, 1.45f, 2.5f),   PrimitiveType.Cylinder, new Vector3(0.48f, 0.52f, 0.48f)),
-                ("Zümrüt Yüzük",   new Vector3(-31.5f, 1.45f, 2.8f),  PrimitiveType.Sphere,   new Vector3(0.58f, 0.58f, 0.58f)),
-                ("Kraliyet Asası", new Vector3(-32.0f, 1.55f, 34.0f), PrimitiveType.Cylinder, new Vector3(0.26f, 0.92f, 0.26f)),
-                ("Yakut Kalkan",   new Vector3(32.0f, 1.55f, 33.0f),  PrimitiveType.Cube,     new Vector3(0.76f, 0.82f, 0.24f)),
-                ("Gümüş Sandık",   new Vector3(-30.5f, 1.25f, -26.5f),PrimitiveType.Cube,     new Vector3(0.78f, 0.52f, 0.56f)),
-                ("Antik Tılsım",   new Vector3(30.5f, 1.25f, -26.5f), PrimitiveType.Cube,     new Vector3(0.54f, 0.68f, 0.28f)),
+                ("Prensin Tacı",   new Vector3(0.0f, 1.65f, 36.8f),    PrimitiveType.Cylinder, new Vector3(0.68f, 0.28f, 0.68f)), // Throne Room
+                ("Altın Kadeh",    new Vector3(30.5f, 1.45f, 2.5f),    PrimitiveType.Cylinder, new Vector3(0.48f, 0.52f, 0.48f)), // East Banquet
+                ("Zümrüt Yüzük",   new Vector3(-31.5f, 1.45f, 2.8f),   PrimitiveType.Sphere,   new Vector3(0.58f, 0.58f, 0.58f)), // West Library
+                ("Kraliyet Asası", new Vector3(-32.0f, 1.55f, 34.0f),  PrimitiveType.Cylinder, new Vector3(0.26f, 0.92f, 0.26f)), // NW Gallery
+                ("Yakut Kalkan",   new Vector3(32.0f, 1.55f, 33.0f),   PrimitiveType.Cube,     new Vector3(0.76f, 0.82f, 0.24f)), // NE Armory
+                ("Gümüş Sandık",   new Vector3(-30.5f, 1.25f, -26.5f), PrimitiveType.Cube,     new Vector3(0.78f, 0.52f, 0.56f)), // SW Courtyard
+                ("Ay Küresi",      new Vector3(-14.3f, 6.25f, 14.2f),  PrimitiveType.Sphere,   new Vector3(0.62f, 0.62f, 0.62f)), // 2F West Balcony
+                ("Antik Tılsım",   new Vector3(14.3f, 6.25f, 14.2f),   PrimitiveType.Cube,     new Vector3(0.56f, 0.72f, 0.28f)), // 2F East Balcony
             };
 
             for (int i = 0; i < items.Length; i++)
@@ -430,9 +566,9 @@ namespace Yanki.Levels.DarkNestLevel
 
         private void BuildPatrolWaypoints()
         {
-            // Wide sweeping patrol route across all wings of the castle through open archways
-            OwlPatrolWaypoints.Add(new Vector3(0f, 4.0f, 34f));      // Throne Room
-            OwlPatrolWaypoints.Add(new Vector3(0f, 4.2f, 12f));      // North Grand Hall
+            // Wide sweeping patrol route across all wings AND 2nd-floor skybridge
+            OwlPatrolWaypoints.Add(new Vector3(0f, 4.2f, 34f));      // Throne Room
+            OwlPatrolWaypoints.Add(new Vector3(0f, 7.6f, 12f));      // North Grand Hall (upper)
             OwlPatrolWaypoints.Add(new Vector3(26f, 3.8f, 10f));     // East Banquet Hall
             OwlPatrolWaypoints.Add(new Vector3(26f, 4.0f, 30f));     // NE Armory
             OwlPatrolWaypoints.Add(new Vector3(0f, 4.2f, 22f));      // Throne Approach
@@ -441,7 +577,230 @@ namespace Yanki.Levels.DarkNestLevel
             OwlPatrolWaypoints.Add(new Vector3(-25f, 4.0f, -24f));   // SW Courtyard
             OwlPatrolWaypoints.Add(new Vector3(0f, 4.2f, -20f));     // Courtyard Center
             OwlPatrolWaypoints.Add(new Vector3(25f, 4.0f, -24f));    // SE Courtyard
-            OwlPatrolWaypoints.Add(new Vector3(0f, 4.2f, -3f));      // Central Hall
+            OwlPatrolWaypoints.Add(new Vector3(0f, 7.8f, 2.5f));     // Over Central Skybridge
+        }
+
+        private static void CreateBalconyRailingX(Transform parent, string name, float z, float xMin, float xMax, float floorY, Material mat)
+        {
+            float len = xMax - xMin;
+            if (len <= 0.1f) return;
+            float cx = (xMin + xMax) * 0.5f;
+            CreateBox(parent, $"{name}_Top", new Vector3(cx, floorY + 1.02f, z), new Vector3(len, 0.12f, 0.14f), mat, EchoSurfaceType.Nest, 1.25f);
+            int posts = Mathf.Max(2, Mathf.RoundToInt(len / 2.2f) + 1);
+            for (int i = 0; i < posts; i++)
+            {
+                float px = Mathf.Lerp(xMin, xMax, i / (float)(posts - 1));
+                CreateBox(parent, $"{name}_Post_{i}", new Vector3(px, floorY + 0.52f, z), new Vector3(0.14f, 1.02f, 0.14f), mat, EchoSurfaceType.Nest, 1.18f);
+            }
+        }
+
+        private static void CreateBalconyRailingZ(Transform parent, string name, float x, float zMin, float zMax, float floorY, Material mat)
+        {
+            float len = zMax - zMin;
+            if (len <= 0.1f) return;
+            float cz = (zMin + zMax) * 0.5f;
+            CreateBox(parent, $"{name}_Top", new Vector3(x, floorY + 1.02f, cz), new Vector3(0.14f, 0.12f, len), mat, EchoSurfaceType.Nest, 1.25f);
+            int posts = Mathf.Max(2, Mathf.RoundToInt(len / 2.4f) + 1);
+            for (int i = 0; i < posts; i++)
+            {
+                float pz = Mathf.Lerp(zMin, zMax, i / (float)(posts - 1));
+                CreateBox(parent, $"{name}_Post_{i}", new Vector3(x, floorY + 0.52f, pz), new Vector3(0.14f, 1.02f, 0.14f), mat, EchoSurfaceType.Nest, 1.18f);
+            }
+        }
+
+        private static void CreateWalkableStaircase(Transform parent, string name, float centerX, float width, float startZ, float endZ, float topY, Material mat)
+        {
+            var root = new GameObject(name);
+            root.transform.SetParent(parent, false);
+
+            float run = endZ - startZ;
+            float thick = 0.36f;
+            float slopeLen = Mathf.Sqrt(topY * topY + run * run);
+            float angleDeg = Mathf.Atan2(topY, run) * Mathf.Rad2Deg;
+            float midY = (topY * 0.5f) - (thick * 0.5f * Mathf.Cos(angleDeg * Mathf.Deg2Rad));
+            float midZ = (startZ + endZ) * 0.5f;
+
+            // Smooth flush walkable ramp collider underneath visual step treads
+            var ramp = CreateBox(root.transform, "RampDeck", new Vector3(centerX, midY, midZ), new Vector3(width, thick, slopeLen), mat, EchoSurfaceType.Nest, 1.16f);
+            ramp.transform.localRotation = Quaternion.Euler(-angleDeg, 0f, 0f);
+
+            // Crisp visual step treads (colliders kept so sonar draws every step; Player stepOffset=0.42 glides over 0.16m treads cleanly!)
+            int steps = 16;
+            for (int s = 0; s < steps; s++)
+            {
+                float u = (s + 0.5f) / steps;
+                float sy = u * topY - 0.08f;
+                float sz = Mathf.Lerp(startZ, endZ, u);
+                CreateBox(root.transform, $"Step_{s}", new Vector3(centerX, sy, sz), new Vector3(width, 0.16f, (run / steps) * 1.05f), mat, EchoSurfaceType.Nest, 1.24f);
+            }
+
+            // Sloped side stringer banisters (colliders kept ON so sonar draws the railings clearly)
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float bx = centerX + side * (width * 0.5f - 0.08f);
+                var rail = CreateBox(root.transform, $"Banister_{side}", new Vector3(bx, midY + 1.08f, midZ), new Vector3(0.14f, 0.14f, slopeLen), mat, EchoSurfaceType.Nest, 1.26f);
+                rail.transform.localRotation = Quaternion.Euler(-angleDeg, 0f, 0f);
+
+                // Side wall support posts at bottom, middle, top
+                for (int p = 0; p <= 2; p++)
+                {
+                    float pu = p * 0.5f;
+                    CreateBox(root.transform, $"RailPost_{side}_{p}", new Vector3(bx, pu * topY + 0.48f, Mathf.Lerp(startZ, endZ, pu)), new Vector3(0.16f, 0.96f, 0.16f), mat, EchoSurfaceType.Nest, 1.2f);
+                }
+            }
+        }
+
+        private static void CreateWallButtress(Transform parent, string name, Vector3 basePos, float yawDeg, Material mat)
+        {
+            var root = new GameObject(name);
+            root.transform.SetParent(parent, false);
+            root.transform.position = basePos;
+            root.transform.rotation = Quaternion.Euler(0f, yawDeg, 0f);
+
+            // Tall pier column + stepped stone corbels angling toward vaulted ceiling ribs
+            CreateBox(root.transform, "Pier", root.transform.TransformPoint(new Vector3(0f, 7.6f, 0.35f)), new Vector3(1.1f, 15.2f, 0.95f), mat, EchoSurfaceType.Environment, 1.12f).transform.rotation = root.transform.rotation;
+            CreateBox(root.transform, "Plinth", root.transform.TransformPoint(new Vector3(0f, 0.65f, 0.55f)), new Vector3(1.45f, 1.3f, 1.35f), mat, EchoSurfaceType.Environment, 1.16f).transform.rotation = root.transform.rotation;
+            var arch1 = CreateBox(root.transform, "Corbel_1", root.transform.TransformPoint(new Vector3(0f, 11.4f, 1.25f)), new Vector3(0.92f, 0.72f, 2.1f), mat, EchoSurfaceType.Environment, 1.18f);
+            arch1.transform.rotation = root.transform.rotation * Quaternion.Euler(26f, 0f, 0f);
+            var arch2 = CreateBox(root.transform, "Corbel_2", root.transform.TransformPoint(new Vector3(0f, 13.5f, 2.75f)), new Vector3(0.85f, 0.68f, 2.6f), mat, EchoSurfaceType.Environment, 1.20f);
+            arch2.transform.rotation = root.transform.rotation * Quaternion.Euler(14f, 0f, 0f);
+        }
+
+        private static void CreateKnightArmor(Transform parent, string name, Vector3 basePos, float yawDeg, Material mat)
+        {
+            var root = new GameObject(name);
+            root.transform.SetParent(parent, false);
+            root.transform.position = basePos;
+            root.transform.rotation = Quaternion.Euler(0f, yawDeg, 0f);
+
+            // Low square stone plinth
+            CreateBox(root.transform, "Plinth", basePos + Vector3.up * 0.25f, new Vector3(1.15f, 0.5f, 1.15f), mat, EchoSurfaceType.Nest, 1.18f).transform.rotation = root.transform.rotation;
+
+            // Armored legs & torso (colliders kept ON so echolocation rays draw the full knight silhouette)
+            var legs = CreateBox(root.transform, "LegL", root.transform.TransformPoint(new Vector3(-0.18f, 0.92f, 0f)), new Vector3(0.22f, 0.85f, 0.24f), mat, EchoSurfaceType.Nest, 1.24f);
+            legs.transform.rotation = root.transform.rotation;
+            var legsR = CreateBox(root.transform, "LegR", root.transform.TransformPoint(new Vector3(0.18f, 0.92f, 0f)), new Vector3(0.22f, 0.85f, 0.24f), mat, EchoSurfaceType.Nest, 1.24f);
+            legsR.transform.rotation = root.transform.rotation;
+
+            var torso = CreateBox(root.transform, "Breastplate", root.transform.TransformPoint(new Vector3(0f, 1.72f, 0f)), new Vector3(0.68f, 0.82f, 0.42f), mat, EchoSurfaceType.Nest, 1.32f);
+            torso.transform.rotation = root.transform.rotation;
+
+            // Broad shoulder pauldrons
+            CreateSphere(root.transform, "PauldronL", root.transform.TransformPoint(new Vector3(-0.48f, 1.98f, 0f)), 0.24f, mat, EchoSurfaceType.Nest, 1.30f);
+            CreateSphere(root.transform, "PauldronR", root.transform.TransformPoint(new Vector3(0.48f, 1.98f, 0f)), 0.24f, mat, EchoSurfaceType.Nest, 1.30f);
+
+            // Helmet & tall knight plume
+            CreateSphere(root.transform, "Helmet", root.transform.TransformPoint(new Vector3(0f, 2.38f, 0.02f)), 0.24f, mat, EchoSurfaceType.Nest, 1.36f);
+            var plume = CreateBox(root.transform, "Plume", root.transform.TransformPoint(new Vector3(0f, 2.70f, -0.08f)), new Vector3(0.10f, 0.28f, 0.36f), mat, EchoSurfaceType.Nest, 1.32f);
+            plume.transform.rotation = root.transform.rotation * Quaternion.Euler(-14f, 0f, 0f);
+
+            // Leaning greatsword blade & crossguard
+            var blade = CreateBox(root.transform, "Greatsword", root.transform.TransformPoint(new Vector3(0.48f, 1.32f, 0.28f)), new Vector3(0.08f, 1.95f, 0.12f), mat, EchoSurfaceType.Nest, 1.34f);
+            blade.transform.rotation = root.transform.rotation * Quaternion.Euler(0f, 0f, 6f);
+            var guard = CreateBox(root.transform, "Crossguard", root.transform.TransformPoint(new Vector3(0.41f, 2.02f, 0.28f)), new Vector3(0.46f, 0.09f, 0.14f), mat, EchoSurfaceType.Nest, 1.30f);
+            guard.transform.rotation = root.transform.rotation * Quaternion.Euler(0f, 0f, 6f);
+        }
+
+        private static void CreateGiantOwlStatue(Transform parent, string name, Vector3 basePos, Material mat)
+        {
+            var root = new GameObject(name);
+            root.transform.SetParent(parent, false);
+            root.transform.position = basePos;
+
+            // Monumental stepped plinth behind the throne
+            CreateBox(root.transform, "StatuePlinth_Low", basePos + new Vector3(0f, 0.75f, 0f), new Vector3(6.8f, 1.5f, 3.8f), mat, EchoSurfaceType.Nest, 1.24f);
+            CreateBox(root.transform, "StatuePlinth_Top", basePos + new Vector3(0f, 2.05f, 0f), new Vector3(4.8f, 1.1f, 2.8f), mat, EchoSurfaceType.Nest, 1.28f);
+
+            // Towering owl torso, head, tufted ears, hooked beak
+            CreateCylinder(root.transform, "StatueBody", basePos + new Vector3(0f, 4.9f, 0f), 1.55f, 4.6f, mat, EchoSurfaceType.Nest, 1.34f);
+            CreateSphere(root.transform, "StatueHead", basePos + new Vector3(0f, 7.65f, 0.2f), 1.35f, mat, EchoSurfaceType.Nest, 1.38f);
+
+            var earL = CreateBox(root.transform, "StatueEar_L", basePos + new Vector3(-0.92f, 8.85f, 0.15f), new Vector3(0.45f, 1.25f, 0.35f), mat, EchoSurfaceType.Nest, 1.4f);
+            earL.transform.localRotation = Quaternion.Euler(0f, 0f, 24f);
+            var earR = CreateBox(root.transform, "StatueEar_R", basePos + new Vector3(0.92f, 8.85f, 0.15f), new Vector3(0.45f, 1.25f, 0.35f), mat, EchoSurfaceType.Nest, 1.4f);
+            earR.transform.localRotation = Quaternion.Euler(0f, 0f, -24f);
+
+            var beak = CreateBox(root.transform, "StatueBeak", basePos + new Vector3(0f, 7.35f, -1.2f), new Vector3(0.48f, 0.52f, 0.72f), mat, EchoSurfaceType.Nest, 1.42f);
+            beak.transform.localRotation = Quaternion.Euler(32f, 0f, 0f);
+
+            // Outstretched monumental carved stone wings
+            var wingL = CreateBox(root.transform, "StatueWing_L", basePos + new Vector3(-3.3f, 6.2f, 0.35f), new Vector3(4.6f, 2.2f, 0.48f), mat, EchoSurfaceType.Nest, 1.36f);
+            wingL.transform.localRotation = Quaternion.Euler(0f, 10f, 28f);
+            var wingR = CreateBox(root.transform, "StatueWing_R", basePos + new Vector3(3.3f, 6.2f, 0.35f), new Vector3(4.6f, 2.2f, 0.48f), mat, EchoSurfaceType.Nest, 1.36f);
+            wingR.transform.localRotation = Quaternion.Euler(0f, -10f, -28f);
+        }
+
+        private static void CreateCandelabra(Transform parent, string name, Vector3 basePos, Material mat)
+        {
+            var root = new GameObject(name);
+            root.transform.SetParent(parent, false);
+            root.transform.position = basePos;
+
+            CreateCylinder(root.transform, "Base", basePos + Vector3.up * 0.08f, 0.28f, 0.16f, mat, EchoSurfaceType.Nest, 1.25f);
+            CreateCylinder(root.transform, "Stem", basePos + Vector3.up * 0.85f, 0.07f, 1.55f, mat, EchoSurfaceType.Nest, 1.32f);
+            CreateBox(root.transform, "Arms", basePos + Vector3.up * 1.48f, new Vector3(0.92f, 0.08f, 0.08f), mat, EchoSurfaceType.Nest, 1.35f);
+            float[] xs = { -0.44f, 0f, 0.44f };
+            for (int i = 0; i < xs.Length; i++)
+            {
+                CreateCylinder(root.transform, $"Candle_{i}", basePos + new Vector3(xs[i], 1.72f, 0f), 0.06f, 0.40f, mat, EchoSurfaceType.Nest, 1.42f);
+            }
+        }
+
+        private static void CreateHighBackChair(Transform parent, string name, Vector3 basePos, float yawDeg, Material mat)
+        {
+            var root = new GameObject(name);
+            root.transform.SetParent(parent, false);
+            root.transform.position = basePos;
+            root.transform.rotation = Quaternion.Euler(0f, yawDeg, 0f);
+
+            var seat = CreateBox(root.transform, "Seat", root.transform.TransformPoint(new Vector3(0f, 0.48f, 0f)), new Vector3(0.76f, 0.12f, 0.72f), mat, EchoSurfaceType.Environment, 1.15f);
+            seat.transform.rotation = root.transform.rotation;
+            var back = CreateBox(root.transform, "Back", root.transform.TransformPoint(new Vector3(0f, 1.12f, -0.32f)), new Vector3(0.74f, 1.28f, 0.12f), mat, EchoSurfaceType.Environment, 1.22f);
+            back.transform.rotation = root.transform.rotation;
+            var baseCol = CreateBox(root.transform, "Legs", root.transform.TransformPoint(new Vector3(0f, 0.24f, 0f)), new Vector3(0.68f, 0.48f, 0.64f), mat, EchoSurfaceType.Environment, 1.08f);
+            baseCol.transform.rotation = root.transform.rotation;
+        }
+
+        private static void CreateArchedBookshelf(Transform parent, string name, Vector3 basePos, float lengthZ, float depthX, float height, Material mat)
+        {
+            var root = new GameObject(name);
+            root.transform.SetParent(parent, false);
+            root.transform.position = basePos;
+
+            // Main bookcase frame
+            CreateBox(root.transform, "CaseBody", basePos + Vector3.up * (height * 0.42f), new Vector3(depthX, height * 0.84f, lengthZ), mat, EchoSurfaceType.Environment, 1.10f);
+
+            // Protruding horizontal shelf ledges so sonar distinctly draws rows of books
+            for (int r = 1; r <= 4; r++)
+            {
+                float y = r * (height * 0.165f);
+                CreateBox(root.transform, $"ShelfLedge_{r}", basePos + Vector3.up * y, new Vector3(depthX + 0.26f, 0.14f, lengthZ + 0.12f), mat, EchoSurfaceType.Nest, 1.22f);
+            }
+
+            // Graceful stepped gothic arch crown on top of the bookshelf
+            CreateBox(root.transform, "ArchTier1", basePos + Vector3.up * (height * 0.90f), new Vector3(depthX + 0.22f, height * 0.12f, lengthZ * 0.80f), mat, EchoSurfaceType.Nest, 1.24f);
+            CreateBox(root.transform, "ArchTier2", basePos + Vector3.up * (height * 1.00f), new Vector3(depthX + 0.22f, height * 0.10f, lengthZ * 0.50f), mat, EchoSurfaceType.Nest, 1.28f);
+            CreateBox(root.transform, "ArchCrown", basePos + Vector3.up * (height * 1.08f), new Vector3(depthX + 0.26f, height * 0.08f, lengthZ * 0.22f), mat, EchoSurfaceType.Nest, 1.32f);
+        }
+
+        private static void CreateBookStack(Transform parent, string name, Vector3 basePos, float yawDeg, int count, Material mat)
+        {
+            var root = new GameObject(name);
+            root.transform.SetParent(parent, false);
+            root.transform.position = basePos;
+
+            float y = 0.07f;
+            for (int i = 0; i < count; i++)
+            {
+                float jitterX = ((i % 2) == 0 ? 0.06f : -0.05f);
+                float jitterZ = ((i % 3) - 1) * 0.05f;
+                var book = CreateBox(root.transform, $"Book_{i}", basePos + new Vector3(jitterX, y, jitterZ), new Vector3(0.56f, 0.14f, 0.74f), mat, EchoSurfaceType.Nest, 1.24f);
+                book.transform.rotation = Quaternion.Euler(0f, yawDeg + i * 19f, 0f);
+                y += 0.14f;
+            }
+            // One fallen open/leaning tome beside the pile
+            var fallen = CreateBox(root.transform, "FallenBook", basePos + new Vector3(0.62f, 0.24f, 0.22f), new Vector3(0.14f, 0.54f, 0.68f), mat, EchoSurfaceType.Nest, 1.28f);
+            fallen.transform.rotation = Quaternion.Euler(14f, yawDeg + 35f, -34f);
         }
 
         private static void CreateWallSegmentX(Transform parent, string name, float xMin, float xMax, float z, float height, float thickness, Material mat)

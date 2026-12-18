@@ -28,6 +28,7 @@ namespace Yanki.Levels.DarkNestLevel
         private AudioClip _treasureChime;
         private AudioClip _damageThud;
         private AudioClip _unlockChime;
+        private AudioClip _portcullisClip;
         private AudioClip _victoryChord;
         private AudioClip _ambienceClip;
         private AudioClip _tensionClip;
@@ -50,6 +51,7 @@ namespace Yanki.Levels.DarkNestLevel
             _owlScreechClip = BuildOwlScreechClip("OwlScreech", 0.55f);
             _treasureChime = BuildChimeClip("TreasureChime", 0.68f, new[] { 784f, 1046.5f, 1568f });
             _unlockChime = BuildChimeClip("ExitUnlockChime", 1.0f, new[] { 523.25f, 659.25f, 783.99f, 1046.5f });
+            _portcullisClip = BuildPortcullisGrindClip("PortcullisRaise", 2.5f);
             _damageThud = BuildThudClip("DamageThud", 0.28f);
             _victoryChord = BuildChimeClip("VictoryChord", 1.9f, new[] { 261.63f, 329.63f, 392f, 523.25f, 659.25f });
             _ambienceClip = BuildAmbienceClip("DarkAmbience", 6.0f);
@@ -165,7 +167,9 @@ namespace Yanki.Levels.DarkNestLevel
             if (IsMuted) return;
             _sfxSource.panStereo = 0f;
             _sfxSource.pitch = 1f;
-            _sfxSource.PlayOneShot(_unlockChime, 0.68f);
+            _sfxSource.PlayOneShot(_unlockChime, 0.62f);
+            if (_portcullisClip != null)
+                _echoSource.PlayOneShot(_portcullisClip, 0.78f);
         }
 
         public void PlayDamage()
@@ -316,6 +320,39 @@ namespace Yanki.Levels.DarkNestLevel
                     sum += Mathf.Sin(phases[k]) * env;
                 }
                 data[i] = (sum / freqs.Length) * 0.65f;
+            }
+
+            var clip = AudioClip.Create(name, samples, 1, SampleRate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private AudioClip BuildPortcullisGrindClip(string name, float duration)
+        {
+            int samples = Mathf.CeilToInt(duration * SampleRate);
+            float[] data = new float[samples];
+            var rng = new System.Random(73);
+            float lp = 0f;
+            float p1 = 0f, p2 = 0f;
+
+            for (int i = 0; i < samples; i++)
+            {
+                float t = i / (float)(samples - 1);
+                // Heavy iron chain clanks + low stone/iron rumble as the portcullis hoists open
+                float clank = Mathf.Pow(Mathf.Abs(Mathf.Sin(t * Mathf.PI * 15f)), 8f);
+                float rumbleFreq = 62f + Mathf.Sin(t * 23f) * 12f;
+                p1 += 2f * Mathf.PI * rumbleFreq / SampleRate;
+                p2 += 2f * Mathf.PI * (rumbleFreq * 3.17f) / SampleRate;
+
+                float white = (float)rng.NextDouble() * 2f - 1f;
+                lp = Mathf.Lerp(lp, white, 0.08f);
+                float scrape = lp * (0.45f + 0.55f * clank);
+                float metallic = (Mathf.Sin(p1) * 0.45f + Mathf.Sin(p2) * 0.20f) * (0.5f + 0.5f * clank);
+
+                // Final heavy overhead clunk at t ~ 0.92
+                float thud = Mathf.Exp(-Mathf.Pow((t - 0.92f) / 0.032f, 2f)) * Mathf.Sin(t * Mathf.PI * 2f * 78f) * 0.65f;
+                float env = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / 0.08f)) * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((1f - t) / 0.12f));
+                data[i] = Mathf.Clamp((scrape * 0.55f + metallic * 0.55f) * env + thud, -0.95f, 0.95f);
             }
 
             var clip = AudioClip.Create(name, samples, 1, SampleRate, false);

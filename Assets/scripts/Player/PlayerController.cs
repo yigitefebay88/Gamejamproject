@@ -281,7 +281,7 @@ namespace Yanki.Player
                 OnSprayStateChanged?.Invoke(_wasSpraying);
             }
 
-            _rig.UpdateViewmodel(moveMag, _spray.IsSpraying, dt);
+            _rig.UpdateViewmodel(moveMag, _spray.IsSpraying, _spray.Charge01, dt);
         }
 
         private void EmitShout()
