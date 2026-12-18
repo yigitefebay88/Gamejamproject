@@ -1,22 +1,23 @@
 using UnityEngine;
 
-namespace BatEcho
+namespace Yanki.Core
 {
     public enum EchoSurfaceType
     {
-        Rock,
-        Pillar,
-        Hazard,
-        Moth,
-        ExitBeacon
+        Environment,
+        Nest,
+        Treasure,
+        Owl,
+        ExitGate,
+        SprayMist
     }
 
     /// <summary>
-    /// Marks any solid collider so sonar pulses know how to color and respond to hits.
+    /// Marks any collider in a dark level so echolocation rays know how to color its dots.
     /// </summary>
     public class EchoTarget : MonoBehaviour
     {
-        public EchoSurfaceType surfaceType = EchoSurfaceType.Rock;
+        public EchoSurfaceType surfaceType = EchoSurfaceType.Environment;
         [Range(0.5f, 2.5f)]
         public float dotBrightness = 1.0f;
         [Range(0.6f, 2.2f)]

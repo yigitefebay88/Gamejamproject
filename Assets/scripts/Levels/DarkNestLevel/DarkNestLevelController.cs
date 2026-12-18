@@ -1,0 +1,373 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.Rendering;
+using Yanki.Core;
+using Yanki.Enemies;
+using Yanki.Player;
+
+namespace Yanki.Levels.DarkNestLevel
+{
+    public enum LevelState
+    {
+        Title,
+        Playing,
+        Paused,
+        Victory,
+        Defeat
+    }
+
+    /// <summary>
+    /// Controller for the single dark echolocation level ("Baykuşun Yuvası").
+    /// Connects the black arena, sonar dot system, temporary human player, owl enemy, treasures, audio, and UI.
+    /// </summary>
+    public class DarkNestLevelController : MonoBehaviour
+    {
+        public static DarkNestLevelController Instance { get; private set; }
+
+        [Header("Level Rules")]
+        public int requiredTreasures = 3;
+
+        [Header("Optional Pre-Assigned Materials")]
+        public Material blackOccluderMaterial;
+        public Material sonarDotMaterial;
+        public Material waveRingMaterial;
+
+        public LevelState State { get; private set; } = LevelState.Title;
+
+        private Camera _mainCam;
+        private SonarDotSystem _sonar;
+        private DarkNestMapBuilder _map;
+        private PlayerController _player;
+        private OwlEnemy _owl;
+        private DarkNestAudioSynth _audio;
+        private DarkNestUI _ui;
+
+        private int _stolenCount;
+        private bool _exitUnlocked;
+        private float _elapsed;
+        private float _titleDemoTimer = 0.35f;
+        private bool _initialized;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void AutoBootstrap()
+        {
+            if (FindAnyObjectByType<DarkNestLevelController>() != null)
+                return;
+
+            var go = new GameObject("DarkNestLevelController");
+            var ctrl = go.AddComponent<DarkNestLevelController>();
+            ctrl.SetupLevel();
+        }
+
+        private void Awake()
+        {
+            if (Instance != null && Instance != this)
+            {
+                Destroy(gameObject);
+                return;
+            }
+            Instance = this;
+        }
+
+        private void Start()
+        {
+            if (!_initialized) SetupLevel();
+        }
+
+        public void SetupLevel()
+        {
+            if (_initialized) return;
+            _initialized = true;
+
+            ConfigurePitchBlackEnvironment();
+            EnsureMaterials();
+
+            // Audio
+            var audioGo = new GameObject("DarkNestAudioSynth");
+            audioGo.transform.SetParent(transform, false);
+            _audio = audioGo.AddComponent<DarkNestAudioSynth>();
+            _audio.Initialize();
+
+            // Sonar Point Cloud System
+            var sonarGo = new GameObject("SonarDotSystem");
+            sonarGo.transform.SetParent(transform, false);
+            _sonar = sonarGo.AddComponent<SonarDotSystem>();
+            _sonar.Initialize(sonarDotMaterial, waveRingMaterial);
+
+            // Single Dark Nest Level Map
+            var mapGo = new GameObject("DarkNestMap");
+            mapGo.transform.SetParent(transform, false);
+            _map = mapGo.AddComponent<DarkNestMapBuilder>();
+            _map.Build(blackOccluderMaterial, waveRingMaterial);
+
+            // Owl Enemy
+            var owlGo = new GameObject("OwlEnemy");
+            owlGo.transform.SetParent(transform, false);
+            _owl = owlGo.AddComponent<OwlEnemy>();
+            _owl.Initialize(_map.OwlHomePosition, _map.OwlPatrolWaypoints, blackOccluderMaterial);
+            _owl.OnOwlAlerted += () => _audio.PlayOwlAlert();
+            _owl.OnOwlScreechRetreat += () =>
+            {
+                _audio.PlayOwlRetreatScreech();
+                _ui?.ShowToast("Baykuş yuvasına püskürtüldü!", new Color(0.45f, 1.0f, 0.88f, 1f));
+            };
+
+            // Temporary Human Player
+            var playerGo = new GameObject("PlayerCharacter");
+            playerGo.transform.SetParent(transform, false);
+            _player = playerGo.AddComponent<PlayerController>();
+            _player.Initialize(_mainCam, blackOccluderMaterial, waveRingMaterial);
+            _player.SetOwlReference(_owl);
+            _player.PlaceAt(_map.PlayerSpawnPosition, _map.PlayerSpawnYaw);
+            _player.SetControlEnabled(false);
+
+            _player.OnShoutEmitted += r => _audio.PlayHumanShout(r);
+            _player.OnWideBurstEmitted += r => _audio.PlayWideShout(r);
+            _player.OnSprayStateChanged += spraying => _audio.SetSpraying(spraying);
+            _player.OnDamaged += _ =>
+            {
+                _audio.PlayDamage();
+                _ui?.FlashDamage();
+                _ui?.ShowToast("Baykuş saldırdı!", new Color(1.0f, 0.25f, 0.22f, 1f), 1.4f);
+            };
+            _player.OnDied += HandleDefeat;
+
+            _owl.SetPlayerReference(_player);
+            _owl.SetActive(false);
+
+            // UI
+            var uiGo = new GameObject("DarkNestUI");
+            uiGo.transform.SetParent(transform, false);
+            _ui = uiGo.AddComponent<DarkNestUI>();
+            _ui.Initialize(this);
+
+            State = LevelState.Title;
+            _ui.SetState(State);
+        }
+
+        private void ConfigurePitchBlackEnvironment()
+        {
+            _mainCam = Camera.main;
+            if (_mainCam == null)
+            {
+                var camGo = new GameObject("Main Camera");
+                camGo.tag = "MainCamera";
+                _mainCam = camGo.AddComponent<Camera>();
+                camGo.AddComponent<AudioListener>();
+            }
+
+            _mainCam.clearFlags = CameraClearFlags.SolidColor;
+            _mainCam.backgroundColor = Color.black;
+            _mainCam.nearClipPlane = 0.08f;
+            _mainCam.farClipPlane = 180f;
+            _mainCam.allowHDR = true;
+
+            RenderSettings.skybox = null;
+            RenderSettings.ambientMode = AmbientMode.Flat;
+            RenderSettings.ambientLight = Color.black;
+            RenderSettings.ambientIntensity = 0f;
+            RenderSettings.reflectionIntensity = 0f;
+            RenderSettings.fog = false;
+
+            Light[] lights = FindObjectsByType<Light>(FindObjectsInactive.Exclude);
+            for (int i = 0; i < lights.Length; i++)
+            {
+                lights[i].enabled = false;
+            }
+        }
+
+        private void EnsureMaterials()
+        {
+            if (blackOccluderMaterial == null)
+            {
+                Shader s = Shader.Find("BatEcho/BlackOccluder");
+                if (s == null) s = Shader.Find("Universal Render Pipeline/Unlit");
+                blackOccluderMaterial = new Material(s) { name = "Runtime_BlackOccluder" };
+                blackOccluderMaterial.SetColor("_BaseColor", Color.black);
+            }
+            if (sonarDotMaterial == null)
+            {
+                Shader s = Shader.Find("BatEcho/SonarDot");
+                if (s == null) s = Shader.Find("Universal Render Pipeline/Unlit");
+                sonarDotMaterial = new Material(s) { name = "Runtime_SonarDot" };
+            }
+            if (waveRingMaterial == null)
+            {
+                Shader s = Shader.Find("BatEcho/WaveRing");
+                if (s == null) s = Shader.Find("Universal Render Pipeline/Unlit");
+                waveRingMaterial = new Material(s) { name = "Runtime_WaveRing" };
+            }
+        }
+
+        public void StartLevel()
+        {
+            _stolenCount = 0;
+            _exitUnlocked = false;
+            _elapsed = 0f;
+            _map.ExitZone.SetUnlocked(false);
+            _owl.ResetOwl();
+            _owl.SetActive(true);
+            _player.SetControlEnabled(true);
+
+            State = LevelState.Playing;
+            _ui.SetState(State);
+            _player.TriggerWelcomeShout();
+        }
+
+        public void ResumeLevel()
+        {
+            if (State != LevelState.Paused) return;
+            State = LevelState.Playing;
+            _ui.SetState(State);
+            _player.SetControlEnabled(true);
+        }
+
+        public void PauseLevel()
+        {
+            if (State != LevelState.Playing) return;
+            State = LevelState.Paused;
+            _audio.SetSpraying(false);
+            _ui.SetState(State);
+            _player.SetControlEnabled(false);
+        }
+
+        public void RestartLevel()
+        {
+            _sonar.ClearAllDots();
+            for (int i = 0; i < _map.Treasures.Count; i++)
+            {
+                _map.Treasures[i].ResetTreasure();
+            }
+            _stolenCount = 0;
+            _exitUnlocked = false;
+            _elapsed = 0f;
+            _map.ExitZone.SetUnlocked(false);
+            _audio.SetSpraying(false);
+            _audio.SetThreatIntensity(0f);
+
+            _player.PlaceAt(_map.PlayerSpawnPosition, _map.PlayerSpawnYaw);
+            _owl.ResetOwl();
+            _owl.SetActive(true);
+            _player.SetControlEnabled(true);
+
+            State = LevelState.Playing;
+            _ui.SetState(State);
+            _player.TriggerWelcomeShout();
+        }
+
+        private void HandleVictory()
+        {
+            State = LevelState.Victory;
+            _audio.SetSpraying(false);
+            _audio.SetThreatIntensity(0f);
+            _audio.PlayVictory();
+            _owl.SetActive(false);
+            _player.SetControlEnabled(false);
+            _ui.SetEndScreen(true, _elapsed, _stolenCount, _map.Treasures.Count, _player.ShoutsEmitted);
+            _ui.SetState(State);
+        }
+
+        private void HandleDefeat()
+        {
+            State = LevelState.Defeat;
+            _audio.SetSpraying(false);
+            _audio.SetThreatIntensity(0f);
+            _owl.SetActive(false);
+            _player.SetControlEnabled(false);
+            _ui.SetEndScreen(false, _elapsed, _stolenCount, _map.Treasures.Count, _player.ShoutsEmitted);
+            _ui.SetState(State);
+        }
+
+        private void Update()
+        {
+            if (!_initialized) return;
+
+            var kb = Keyboard.current;
+            if (kb != null)
+            {
+                if (kb.mKey.wasPressedThisFrame) _audio.ToggleMute();
+                if (kb.escapeKey.wasPressedThisFrame || kb.tabKey.wasPressedThisFrame)
+                {
+                    if (State == LevelState.Playing) PauseLevel();
+                    else if (State == LevelState.Paused) ResumeLevel();
+                }
+                if (kb.rKey.wasPressedThisFrame && State != LevelState.Title)
+                {
+                    RestartLevel();
+                }
+            }
+
+            if (State == LevelState.Title)
+            {
+                _titleDemoTimer -= Time.deltaTime;
+                if (_titleDemoTimer <= 0f)
+                {
+                    _titleDemoTimer = 2.7f;
+                    float sway = Mathf.Sin(Time.time * 0.5f) * 16f;
+                    Quaternion rot = Quaternion.Euler(2f, sway, 0f);
+                    _sonar.EmitShoutPulse(_map.PlayerSpawnPosition + Vector3.up * 1.6f, rot * Vector3.forward, rot * Vector3.right, rot * Vector3.up);
+                }
+                return;
+            }
+
+            if (State != LevelState.Playing) return;
+
+            _elapsed += Time.deltaTime;
+            _audio.SetThreatIntensity(_sonar.ThreatBlend01);
+
+            CheckTreasuresAndExit();
+
+            _ui.UpdateHud(
+                _stolenCount,
+                requiredTreasures,
+                _map.Treasures.Count,
+                _exitUnlocked,
+                _player.Health,
+                _player.maxHealth,
+                _player.LastEchoDistance,
+                _sonar.ThreatBlend01,
+                _player.ShoutReady01,
+                _player.BurstReady01,
+                _player.SprayCharge01,
+                _audio.IsMuted,
+                _player.HasMoved && _player.HasShouted && _player.HasSprayed
+            );
+        }
+
+        private void CheckTreasuresAndExit()
+        {
+            Vector3 pPos = _player.transform.position + Vector3.up * 0.9f;
+
+            for (int i = 0; i < _map.Treasures.Count; i++)
+            {
+                var tr = _map.Treasures[i];
+                if (tr.IsCollected) continue;
+
+                if (Vector3.Distance(pPos, tr.transform.position) <= 2.25f)
+                {
+                    tr.Collect();
+                    _stolenCount++;
+                    _audio.PlayTreasureCollect();
+                    _owl.AlertFromTreasureStolen(_player.transform.position);
+
+                    if (!_exitUnlocked && _stolenCount >= requiredTreasures)
+                    {
+                        _exitUnlocked = true;
+                        _map.ExitZone.SetUnlocked(true);
+                        _audio.PlayExitUnlocked();
+                        _ui.ShowToast("Çıkış kapısı açıldı! Geri kaç!", new Color(0.42f, 1.0f, 0.84f, 1f), 3.0f);
+                    }
+                    else
+                    {
+                        _ui.ShowToast($"{tr.itemName} çalındı!", new Color(1.0f, 0.86f, 0.30f, 1f), 1.8f);
+                    }
+                }
+            }
+
+            if (_exitUnlocked && Vector3.Distance(_player.transform.position, _map.ExitPosition) <= 3.6f)
+            {
+                HandleVictory();
+            }
+        }
+    }
+}

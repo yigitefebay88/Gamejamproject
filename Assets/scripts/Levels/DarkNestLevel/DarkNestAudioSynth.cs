@@ -1,0 +1,380 @@
+using System.Collections;
+using UnityEngine;
+using Yanki.Core;
+
+namespace Yanki.Levels.DarkNestLevel
+{
+    /// <summary>
+    /// Procedural audio synthesizer for the dark nest level:
+    /// human shout + stereo echo returns, continuous repellent spray hiss,
+    /// owl hoot/screech, treasure chimes, tension pulse, and ambience.
+    /// </summary>
+    public class DarkNestAudioSynth : MonoBehaviour
+    {
+        public bool IsMuted { get; private set; }
+
+        private AudioSource _sfxSource;
+        private AudioSource _echoSource;
+        private AudioSource _spraySource;
+        private AudioSource _ambienceSource;
+        private AudioSource _tensionSource;
+
+        private AudioClip _humanShoutClip;
+        private AudioClip _wideShoutClip;
+        private AudioClip _echoShoutClip;
+        private AudioClip _sprayLoopClip;
+        private AudioClip _owlHootClip;
+        private AudioClip _owlScreechClip;
+        private AudioClip _treasureChime;
+        private AudioClip _damageThud;
+        private AudioClip _unlockChime;
+        private AudioClip _victoryChord;
+        private AudioClip _ambienceClip;
+        private AudioClip _tensionClip;
+
+        private const int SampleRate = 44100;
+
+        public void Initialize()
+        {
+            _sfxSource = CreateSource(false, 1f);
+            _echoSource = CreateSource(false, 1f);
+            _spraySource = CreateSource(true, 0.45f);
+            _ambienceSource = CreateSource(true, 0.20f);
+            _tensionSource = CreateSource(true, 0f);
+
+            _humanShoutClip = BuildVocalShoutClip("HumanShout", 0.32f, 220f, 340f, 260f, 0.65f);
+            _wideShoutClip = BuildVocalShoutClip("WideShout", 0.44f, 180f, 290f, 195f, 0.72f);
+            _echoShoutClip = BuildVocalShoutClip("EchoShout", 0.26f, 280f, 210f, 190f, 0.40f);
+            _sprayLoopClip = BuildSprayLoopClip("SprayLoop", 1.2f);
+            _owlHootClip = BuildOwlHootClip("OwlHoot", 0.75f);
+            _owlScreechClip = BuildOwlScreechClip("OwlScreech", 0.55f);
+            _treasureChime = BuildChimeClip("TreasureChime", 0.68f, new[] { 784f, 1046.5f, 1568f });
+            _unlockChime = BuildChimeClip("ExitUnlockChime", 1.0f, new[] { 523.25f, 659.25f, 783.99f, 1046.5f });
+            _damageThud = BuildThudClip("DamageThud", 0.28f);
+            _victoryChord = BuildChimeClip("VictoryChord", 1.9f, new[] { 261.63f, 329.63f, 392f, 523.25f, 659.25f });
+            _ambienceClip = BuildAmbienceClip("DarkAmbience", 6.0f);
+            _tensionClip = BuildTensionLoopClip("TensionLoop", 2.0f);
+
+            _spraySource.clip = _sprayLoopClip;
+            _ambienceSource.clip = _ambienceClip;
+            _ambienceSource.Play();
+
+            _tensionSource.clip = _tensionClip;
+            _tensionSource.Play();
+        }
+
+        private AudioSource CreateSource(bool loop, float vol)
+        {
+            var src = gameObject.AddComponent<AudioSource>();
+            src.playOnAwake = false;
+            src.loop = loop;
+            src.volume = vol;
+            src.spatialBlend = 0f;
+            return src;
+        }
+
+        public void ToggleMute()
+        {
+            IsMuted = !IsMuted;
+            AudioListener.volume = IsMuted ? 0f : 1f;
+        }
+
+        public void SetThreatIntensity(float blend01)
+        {
+            if (_tensionSource != null)
+            {
+                _tensionSource.volume = Mathf.Lerp(0f, 0.36f, blend01);
+            }
+        }
+
+        public void SetSpraying(bool active)
+        {
+            if (_spraySource == null) return;
+            if (active && !_spraySource.isPlaying) _spraySource.Play();
+            else if (!active && _spraySource.isPlaying) _spraySource.Stop();
+        }
+
+        public void PlayHumanShout(PulseReport report)
+        {
+            if (IsMuted) return;
+            _sfxSource.panStereo = 0f;
+            _sfxSource.pitch = Random.Range(0.94f, 1.06f);
+            _sfxSource.PlayOneShot(_humanShoutClip, 0.72f);
+
+            ScheduleEchoes(report);
+        }
+
+        public void PlayWideShout(PulseReport report)
+        {
+            if (IsMuted) return;
+            _sfxSource.panStereo = 0f;
+            _sfxSource.pitch = Random.Range(0.92f, 1.02f);
+            _sfxSource.PlayOneShot(_wideShoutClip, 0.78f);
+
+            ScheduleEchoes(report);
+        }
+
+        private void ScheduleEchoes(PulseReport report)
+        {
+            if (!report.hitAnything) return;
+            float delay1 = Mathf.Clamp(report.closestDistance * 0.025f, 0.09f, 0.75f);
+            float vol1 = Mathf.Lerp(0.32f, 0.08f, Mathf.Clamp01(report.closestDistance / 34f));
+            StartCoroutine(PlayEchoDelayed(delay1, vol1, report.closestPan, Random.Range(0.92f, 1.05f)));
+
+            float delay2 = Mathf.Clamp(report.averageDistance * 0.036f, delay1 + 0.14f, 1.15f);
+            StartCoroutine(PlayEchoDelayed(delay2, vol1 * 0.5f, -report.closestPan * 0.5f, 0.82f));
+        }
+
+        private IEnumerator PlayEchoDelayed(float delay, float volume, float pan, float pitch)
+        {
+            yield return new WaitForSeconds(delay);
+            if (!IsMuted && _echoSource != null && _echoShoutClip != null)
+            {
+                _echoSource.panStereo = pan;
+                _echoSource.pitch = pitch;
+                _echoSource.PlayOneShot(_echoShoutClip, volume);
+            }
+        }
+
+        public void PlayOwlAlert()
+        {
+            if (IsMuted) return;
+            _sfxSource.panStereo = 0f;
+            _sfxSource.pitch = Random.Range(0.93f, 1.05f);
+            _sfxSource.PlayOneShot(_owlHootClip, 0.58f);
+        }
+
+        public void PlayOwlRetreatScreech()
+        {
+            if (IsMuted) return;
+            _sfxSource.panStereo = 0f;
+            _sfxSource.pitch = 1f;
+            _sfxSource.PlayOneShot(_owlScreechClip, 0.70f);
+        }
+
+        public void PlayTreasureCollect()
+        {
+            if (IsMuted) return;
+            _sfxSource.panStereo = 0f;
+            _sfxSource.pitch = 1f;
+            _sfxSource.PlayOneShot(_treasureChime, 0.62f);
+        }
+
+        public void PlayExitUnlocked()
+        {
+            if (IsMuted) return;
+            _sfxSource.panStereo = 0f;
+            _sfxSource.pitch = 1f;
+            _sfxSource.PlayOneShot(_unlockChime, 0.68f);
+        }
+
+        public void PlayDamage()
+        {
+            if (IsMuted) return;
+            _sfxSource.panStereo = 0f;
+            _sfxSource.pitch = 0.9f;
+            _sfxSource.PlayOneShot(_damageThud, 0.75f);
+        }
+
+        public void PlayVictory()
+        {
+            if (IsMuted) return;
+            _sfxSource.panStereo = 0f;
+            _sfxSource.pitch = 1f;
+            _sfxSource.PlayOneShot(_victoryChord, 0.68f);
+        }
+
+        private AudioClip BuildVocalShoutClip(string name, float duration, float fStart, float fPeak, float fEnd, float amp)
+        {
+            int samples = Mathf.CeilToInt(duration * SampleRate);
+            float[] data = new float[samples];
+            float p1 = 0f, p2 = 0f, p3 = 0f, p4 = 0f;
+            var rng = new System.Random(44);
+
+            for (int i = 0; i < samples; i++)
+            {
+                float t = i / (float)(samples - 1);
+                // Pitch arc like an energetic "HEY!" shout
+                float freq = t < 0.25f
+                    ? Mathf.Lerp(fStart, fPeak, t / 0.25f)
+                    : Mathf.Lerp(fPeak, fEnd, (t - 0.25f) / 0.75f);
+
+                p1 += 2f * Mathf.PI * freq / SampleRate;
+                p2 += 2f * Mathf.PI * (freq * 2.0f) / SampleRate;
+                p3 += 2f * Mathf.PI * (freq * 3.1f) / SampleRate;
+                p4 += 2f * Mathf.PI * (freq * 4.7f) / SampleRate;
+
+                float vocal =
+                    Mathf.Sin(p1) * 0.45f +
+                    Mathf.Sin(p2) * 0.28f +
+                    Mathf.Sin(p3) * 0.18f +
+                    Mathf.Sin(p4) * 0.09f;
+                float breath = ((float)rng.NextDouble() * 2f - 1f) * 0.16f * Mathf.Exp(-t * 4.5f);
+
+                float env = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / 0.09f)) * Mathf.Pow(1f - t, 1.35f);
+                data[i] = Mathf.Clamp((vocal + breath) * env * amp * 1.25f, -0.95f, 0.95f);
+            }
+
+            var clip = AudioClip.Create(name, samples, 1, SampleRate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private AudioClip BuildSprayLoopClip(string name, float duration)
+        {
+            int samples = Mathf.CeilToInt(duration * SampleRate);
+            float[] data = new float[samples];
+            var rng = new System.Random(19);
+            float prev = 0f;
+
+            for (int i = 0; i < samples; i++)
+            {
+                float white = (float)rng.NextDouble() * 2f - 1f;
+                // Crisp high-passed aerosol hiss
+                float hp = white - prev * 0.72f;
+                prev = white;
+                float mod = 0.88f + 0.12f * Mathf.Sin(i * 0.008f);
+                data[i] = Mathf.Clamp(hp * 0.28f * mod, -0.8f, 0.8f);
+            }
+
+            var clip = AudioClip.Create(name, samples, 1, SampleRate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private AudioClip BuildOwlHootClip(string name, float duration)
+        {
+            int samples = Mathf.CeilToInt(duration * SampleRate);
+            float[] data = new float[samples];
+            float p = 0f;
+
+            for (int i = 0; i < samples; i++)
+            {
+                float t = i / (float)(samples - 1);
+                float env = 0f;
+                float freq = 420f;
+                if (t < 0.34f)
+                {
+                    float u = t / 0.34f;
+                    freq = Mathf.Lerp(510f, 380f, u);
+                    env = Mathf.Sin(u * Mathf.PI);
+                }
+                else if (t > 0.44f)
+                {
+                    float u = (t - 0.44f) / 0.56f;
+                    freq = Mathf.Lerp(470f, 315f, u);
+                    env = Mathf.Sin(u * Mathf.PI) * 0.9f;
+                }
+                p += 2f * Mathf.PI * freq / SampleRate;
+                data[i] = (Mathf.Sin(p) * 0.85f + Mathf.Sin(p * 2f) * 0.15f) * env * 0.52f;
+            }
+
+            var clip = AudioClip.Create(name, samples, 1, SampleRate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private AudioClip BuildOwlScreechClip(string name, float duration)
+        {
+            int samples = Mathf.CeilToInt(duration * SampleRate);
+            float[] data = new float[samples];
+            float p = 0f;
+            var rng = new System.Random(55);
+
+            for (int i = 0; i < samples; i++)
+            {
+                float t = i / (float)(samples - 1);
+                float freq = Mathf.Lerp(1950f, 640f, Mathf.Pow(t, 0.7f)) + Mathf.Sin(t * 75f) * 65f;
+                p += 2f * Mathf.PI * freq / SampleRate;
+                float grit = ((float)rng.NextDouble() * 2f - 1f) * 0.2f;
+                float env = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / 0.05f)) * Mathf.Pow(1f - t, 1.4f);
+                data[i] = Mathf.Clamp((Mathf.Sin(p) * 0.7f + Mathf.Sin(p * 1.9f) * 0.25f + grit) * env * 0.58f, -0.9f, 0.9f);
+            }
+
+            var clip = AudioClip.Create(name, samples, 1, SampleRate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private AudioClip BuildChimeClip(string name, float duration, float[] freqs)
+        {
+            int samples = Mathf.CeilToInt(duration * SampleRate);
+            float[] data = new float[samples];
+            float[] phases = new float[freqs.Length];
+
+            for (int i = 0; i < samples; i++)
+            {
+                float t = i / (float)(samples - 1);
+                float sum = 0f;
+                for (int k = 0; k < freqs.Length; k++)
+                {
+                    float offset = k * 0.07f;
+                    if (t < offset) continue;
+                    float lt = (t - offset) / Mathf.Max(0.01f, 1f - offset);
+                    phases[k] += 2f * Mathf.PI * freqs[k] / SampleRate;
+                    float env = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(lt / 0.04f)) * Mathf.Pow(1f - lt, 1.8f);
+                    sum += Mathf.Sin(phases[k]) * env;
+                }
+                data[i] = (sum / freqs.Length) * 0.65f;
+            }
+
+            var clip = AudioClip.Create(name, samples, 1, SampleRate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private AudioClip BuildThudClip(string name, float duration)
+        {
+            int samples = Mathf.CeilToInt(duration * SampleRate);
+            float[] data = new float[samples];
+            float p = 0f;
+            for (int i = 0; i < samples; i++)
+            {
+                float t = i / (float)(samples - 1);
+                float freq = Mathf.Lerp(150f, 44f, t);
+                p += 2f * Mathf.PI * freq / SampleRate;
+                data[i] = Mathf.Sin(p) * Mathf.Pow(1f - t, 2.2f) * 0.72f;
+            }
+            var clip = AudioClip.Create(name, samples, 1, SampleRate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private AudioClip BuildAmbienceClip(string name, float duration)
+        {
+            int samples = Mathf.CeilToInt(duration * SampleRate);
+            float[] data = new float[samples];
+            var rng = new System.Random(11);
+            float lp = 0f;
+            for (int i = 0; i < samples; i++)
+            {
+                float angle = (i / (float)samples) * Mathf.PI * 2f;
+                float drone = Mathf.Sin(angle * 198f) * 0.012f + Mathf.Sin(angle * 132f) * 0.018f;
+                float white = (float)rng.NextDouble() * 2f - 1f;
+                lp = Mathf.Lerp(lp, white, 0.01f);
+                data[i] = (drone + lp * 0.25f) * 0.35f;
+            }
+            var clip = AudioClip.Create(name, samples, 1, SampleRate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private AudioClip BuildTensionLoopClip(string name, float duration)
+        {
+            int samples = Mathf.CeilToInt(duration * SampleRate);
+            float[] data = new float[samples];
+            for (int i = 0; i < samples; i++)
+            {
+                float t = i / (float)samples;
+                // Low eerie heartbeat-like pulse when the owl is in view
+                float beat1 = Mathf.Exp(-Mathf.Pow((t - 0.15f) / 0.055f, 2f));
+                float beat2 = Mathf.Exp(-Mathf.Pow((t - 0.30f) / 0.050f, 2f)) * 0.65f;
+                float pulse = Mathf.Sin(t * Mathf.PI * 2f * 92f) * (beat1 + beat2);
+                data[i] = pulse * 0.55f;
+            }
+            var clip = AudioClip.Create(name, samples, 1, SampleRate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+    }
+}

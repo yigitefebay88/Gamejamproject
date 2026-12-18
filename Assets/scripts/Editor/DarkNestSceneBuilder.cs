@@ -6,16 +6,17 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
+using Yanki.Levels.DarkNestLevel;
 
-namespace BatEcho.Editor
+namespace Yanki.Editor
 {
-    public static class BatSceneBuilder
+    public static class DarkNestSceneBuilder
     {
         private const string MaterialsDir = "Assets/Materials";
-        private const string ScenePath = "Assets/Scenes/BatEchoScene.unity";
+        private const string ScenePath = "Assets/Scenes/DarkNestLevel.unity";
 
-        [MenuItem("Tools/Yarasa Simülatörü/Sahneyi ve Materyalleri Oluştur")]
-        public static void BuildCaveScene()
+        [MenuItem("Tools/Yanki/Baykuşun Yuvası Levelini Oluştur")]
+        public static void BuildDarkNestScene()
         {
             EnsureFolder("Assets", "Materials");
             EnsureFolder("Assets", "Scenes");
@@ -42,7 +43,6 @@ namespace BatEcho.Editor
 
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
-            // Pitch-black environment settings
             RenderSettings.skybox = null;
             RenderSettings.ambientMode = AmbientMode.Flat;
             RenderSettings.ambientLight = Color.black;
@@ -50,25 +50,21 @@ namespace BatEcho.Editor
             RenderSettings.reflectionIntensity = 0f;
             RenderSettings.fog = false;
 
-            // Main camera with URP HDR + Post Processing enabled
             var camGo = new GameObject("Main Camera");
             camGo.tag = "MainCamera";
             var cam = camGo.AddComponent<Camera>();
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = Color.black;
-            cam.nearClipPlane = 0.12f;
-            cam.farClipPlane = 200f;
+            cam.nearClipPlane = 0.08f;
+            cam.farClipPlane = 180f;
             cam.allowHDR = true;
             camGo.AddComponent<AudioListener>();
+            camGo.AddComponent<UniversalAdditionalCameraData>().renderPostProcessing = true;
 
-            var camData = camGo.AddComponent<UniversalAdditionalCameraData>();
-            camData.renderPostProcessing = true;
-
-            // Subtle Bloom Volume so fresh sonar blue dots glow beautifully on black
             var volGo = new GameObject("SonarBloomVolume");
             var vol = volGo.AddComponent<Volume>();
             vol.isGlobal = true;
-            string profilePath = "Assets/Settings/BatEchoVolumeProfile.asset";
+            string profilePath = "Assets/Settings/DarkNestVolumeProfile.asset";
             var profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(profilePath);
             if (profile == null)
             {
@@ -84,29 +80,26 @@ namespace BatEcho.Editor
             }
             vol.sharedProfile = profile;
 
-            // Game Manager wired with saved material assets (ensures shaders are included in builds)
-            var gmGo = new GameObject("BatGameManager");
-            var gm = gmGo.AddComponent<BatGameManager>();
-            gm.blackOccluderMaterial = blackMat;
-            gm.sonarDotMaterial = dotMat;
-            gm.waveRingMaterial = ringMat;
-            gm.caveSeed = 42;
+            var levelGo = new GameObject("DarkNestLevelController");
+            var ctrl = levelGo.AddComponent<DarkNestLevelController>();
+            ctrl.blackOccluderMaterial = blackMat;
+            ctrl.sonarDotMaterial = dotMat;
+            ctrl.waveRingMaterial = ringMat;
+            ctrl.requiredTreasures = 3;
 
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene, ScenePath);
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
 
-            Debug.Log($"[Yarasa Simülatörü] Sahne ve materyaller hazır: {ScenePath}");
+            Debug.Log($"[Yanki] Karanlık Bölüm 1 hazır: {ScenePath}");
         }
 
         private static void EnsureFolder(string parent, string name)
         {
             string full = Path.Combine(parent, name).Replace("\\", "/");
             if (!AssetDatabase.IsValidFolder(full))
-            {
                 AssetDatabase.CreateFolder(parent, name);
-            }
         }
 
         private static Material CreateOrLoadMaterial(string path, string shaderName, System.Action<Material> configure)
@@ -114,12 +107,7 @@ namespace BatEcho.Editor
             var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (mat == null)
             {
-                Shader shader = Shader.Find(shaderName);
-                if (shader == null)
-                {
-                    Debug.LogError($"Shader bulunamadı: {shaderName}");
-                    shader = Shader.Find("Universal Render Pipeline/Unlit");
-                }
+                Shader shader = Shader.Find(shaderName) ?? Shader.Find("Universal Render Pipeline/Unlit");
                 mat = new Material(shader);
                 configure?.Invoke(mat);
                 AssetDatabase.CreateAsset(mat, path);

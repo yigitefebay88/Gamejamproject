@@ -1,0 +1,607 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Yanki.Core
+{
+    public struct PulseReport
+    {
+        public bool hitAnything;
+        public bool hitOwl;
+        public float closestDistance;
+        public float averageDistance;
+        public float closestPan;
+        public int hitCount;
+    }
+
+    /// <summary>
+    /// Renders an expanding 3D echolocation dot cloud using one dynamic billboard Mesh.
+    /// Calm echoes render depth-graded blue; when the owl enters the player's view,
+    /// rays and active dots shift dynamically from blue to crimson red.
+    /// </summary>
+    public class SonarDotSystem : MonoBehaviour
+    {
+        public static SonarDotSystem Instance { get; private set; }
+
+        [Header("Capacity")]
+        public int maxDots = 18000;
+
+        [Header("Shout Pulse (F)")]
+        public float shoutRange = 42f;
+        public float shoutConeDegrees = 72f;
+        public int shoutRayCount = 1280;
+        public float shoutWaveSpeed = 28f;
+
+        [Header("Wide Burst (Q)")]
+        public float burstRange = 22f;
+        public int burstRayCount = 880;
+        public float burstWaveSpeed = 21f;
+
+        [Header("Appearance")]
+        public float dotLifetime = 7.5f;
+        public float maxColorDepth = 26f;
+        public float baseDotSize = 0.088f;
+
+        public float ThreatBlend01 => _threatBlend;
+        public bool IsThreatInView => _threatInView;
+
+        private struct DotData
+        {
+            public bool active;
+            public Vector3 position;
+            public float birthTime;
+            public float life;
+            public float size;
+            public float depth01;
+            public EchoSurfaceType surface;
+            public float brightness;
+            public Color customColor;
+            public bool useCustomColor;
+        }
+
+        private struct PendingHit
+        {
+            public float triggerTime;
+            public Vector3 position;
+            public float depth01;
+            public EchoSurfaceType surface;
+            public float size;
+            public float life;
+            public float brightness;
+        }
+
+        private struct WaveRingVisual
+        {
+            public GameObject go;
+            public Material mat;
+            public Transform tr;
+            public float startTime;
+            public float speed;
+            public float maxRadius;
+            public bool active;
+        }
+
+        private DotData[] _dots;
+        private int _writeCursor;
+        private int _activeDotHighWater;
+
+        private readonly List<PendingHit> _pendingHits = new List<PendingHit>(4096);
+        private readonly List<WaveRingVisual> _waveRings = new List<WaveRingVisual>();
+
+        private Mesh _mesh;
+        private Vector3[] _verts;
+        private Vector2[] _uvs;
+        private Color[] _colors;
+        private int[] _tris;
+
+        private Material _dotMaterial;
+        private Material _ringMaterial;
+        private Camera _mainCam;
+
+        private bool _threatInView;
+        private float _threatBlend;
+        private float _pulseFlashOverride;
+
+        // Calm depth-graded blue palette
+        private static readonly Color BlueNear = new Color(0.58f, 0.96f, 1.00f, 1f);
+        private static readonly Color BlueMid = new Color(0.10f, 0.56f, 1.00f, 1f);
+        private static readonly Color BlueFar = new Color(0.03f, 0.22f, 0.78f, 1f);
+        private static readonly Color BlueDeep = new Color(0.015f, 0.08f, 0.36f, 1f);
+
+        // Owl-in-view crimson threat palette
+        private static readonly Color RedNear = new Color(1.00f, 0.38f, 0.30f, 1f);
+        private static readonly Color RedMid = new Color(0.98f, 0.09f, 0.12f, 1f);
+        private static readonly Color RedFar = new Color(0.58f, 0.03f, 0.06f, 1f);
+        private static readonly Color RedDeep = new Color(0.24f, 0.01f, 0.03f, 1f);
+
+        private void Awake()
+        {
+            if (Instance != null && Instance != this)
+            {
+                Destroy(gameObject);
+                return;
+            }
+            Instance = this;
+        }
+
+        public void Initialize(Material dotMaterial, Material waveRingMaterial)
+        {
+            _dotMaterial = dotMaterial;
+            _ringMaterial = waveRingMaterial;
+            _mainCam = Camera.main;
+
+            _dots = new DotData[maxDots];
+            _verts = new Vector3[maxDots * 4];
+            _uvs = new Vector2[maxDots * 4];
+            _colors = new Color[maxDots * 4];
+            _tris = new int[maxDots * 6];
+
+            for (int i = 0; i < maxDots; i++)
+            {
+                int v = i * 4;
+                int t = i * 6;
+                _uvs[v + 0] = new Vector2(0f, 0f);
+                _uvs[v + 1] = new Vector2(1f, 0f);
+                _uvs[v + 2] = new Vector2(1f, 1f);
+                _uvs[v + 3] = new Vector2(0f, 1f);
+
+                _tris[t + 0] = v + 0;
+                _tris[t + 1] = v + 2;
+                _tris[t + 2] = v + 1;
+                _tris[t + 3] = v + 0;
+                _tris[t + 4] = v + 3;
+                _tris[t + 5] = v + 2;
+            }
+
+            _mesh = new Mesh
+            {
+                name = "YankiSonarDotCloud",
+                indexFormat = UnityEngine.Rendering.IndexFormat.UInt32
+            };
+            _mesh.MarkDynamic();
+            _mesh.vertices = _verts;
+            _mesh.uv = _uvs;
+            _mesh.colors = _colors;
+            _mesh.triangles = _tris;
+            _mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 500f);
+
+            var mf = GetComponent<MeshFilter>();
+            if (mf == null) mf = gameObject.AddComponent<MeshFilter>();
+            mf.sharedMesh = _mesh;
+
+            var mr = GetComponent<MeshRenderer>();
+            if (mr == null) mr = gameObject.AddComponent<MeshRenderer>();
+            mr.sharedMaterial = _dotMaterial;
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            mr.receiveShadows = false;
+
+            transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+            transform.localScale = Vector3.one;
+
+            for (int i = 0; i < 4; i++)
+            {
+                var ringGo = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                ringGo.name = $"WaveRing_{i}";
+                Destroy(ringGo.GetComponent<Collider>());
+                ringGo.transform.SetParent(transform, false);
+                ringGo.SetActive(false);
+
+                var rMat = new Material(_ringMaterial);
+                var rmr = ringGo.GetComponent<MeshRenderer>();
+                rmr.sharedMaterial = rMat;
+                rmr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                rmr.receiveShadows = false;
+
+                _waveRings.Add(new WaveRingVisual
+                {
+                    go = ringGo,
+                    mat = rMat,
+                    tr = ringGo.transform,
+                    active = false
+                });
+            }
+        }
+
+        public void SetThreatInView(bool inView)
+        {
+            _threatInView = inView;
+        }
+
+        public void ClearAllDots()
+        {
+            if (_dots == null) return;
+            for (int i = 0; i < maxDots; i++) _dots[i].active = false;
+            _pendingHits.Clear();
+            _writeCursor = 0;
+            _activeDotHighWater = 0;
+            _threatInView = false;
+            _threatBlend = 0f;
+
+            for (int i = 0; i < _waveRings.Count; i++)
+            {
+                var w = _waveRings[i];
+                w.active = false;
+                w.go.SetActive(false);
+                _waveRings[i] = w;
+            }
+        }
+
+        public PulseReport EmitShoutPulse(Vector3 origin, Vector3 forward, Vector3 right, Vector3 up)
+        {
+            SpawnWaveRing(origin, shoutWaveSpeed, shoutRange * 0.45f);
+
+            float now = Time.time;
+            float halfRad = shoutConeDegrees * 0.5f * Mathf.Deg2Rad;
+            float cosMax = Mathf.Cos(halfRad);
+            const float goldenAngle = 2.39996323f;
+            float jitter = Random.Range(0f, Mathf.PI * 2f);
+
+            var report = new PulseReport
+            {
+                closestDistance = float.MaxValue
+            };
+
+            float distSum = 0f;
+            for (int i = 0; i < shoutRayCount; i++)
+            {
+                float u = (i + 0.5f) / shoutRayCount;
+                float shaped = Mathf.Pow(u, 0.85f);
+                float cosTheta = Mathf.Lerp(1f, cosMax, shaped);
+                float sinTheta = Mathf.Sqrt(Mathf.Max(0f, 1f - cosTheta * cosTheta));
+                float phi = goldenAngle * i + jitter + Random.Range(-0.07f, 0.07f);
+
+                Vector3 localDir = new Vector3(Mathf.Cos(phi) * sinTheta, Mathf.Sin(phi) * sinTheta, cosTheta);
+                Vector3 dir = (right * localDir.x + up * localDir.y + forward * localDir.z).normalized;
+
+                if (Physics.Raycast(origin, dir, out RaycastHit hit, shoutRange, ~0, QueryTriggerInteraction.Ignore))
+                {
+                    bool isOwl = QueueHit(hit, now, shoutWaveSpeed, dotLifetime, 1.0f);
+                    if (isOwl) report.hitOwl = true;
+                    report.hitAnything = true;
+                    report.hitCount++;
+                    distSum += hit.distance;
+
+                    if (hit.distance < report.closestDistance)
+                    {
+                        report.closestDistance = hit.distance;
+                        report.closestPan = Mathf.Clamp(Vector3.Dot(dir, right) * 1.4f, -1f, 1f);
+                    }
+                }
+            }
+
+            if (report.hitCount > 0) report.averageDistance = distSum / report.hitCount;
+            else report.closestDistance = shoutRange;
+
+            return report;
+        }
+
+        public PulseReport EmitWideBurst(Vector3 origin, Vector3 right)
+        {
+            SpawnWaveRing(origin, burstWaveSpeed, burstRange * 0.65f);
+
+            float now = Time.time;
+            const float goldenAngle = 2.39996323f;
+            float jitter = Random.Range(0f, Mathf.PI * 2f);
+
+            var report = new PulseReport { closestDistance = float.MaxValue };
+            float distSum = 0f;
+
+            for (int i = 0; i < burstRayCount; i++)
+            {
+                float y = 1f - (i / (float)(burstRayCount - 1)) * 2f;
+                float r = Mathf.Sqrt(Mathf.Max(0f, 1f - y * y));
+                float theta = goldenAngle * i + jitter;
+
+                Vector3 dir = new Vector3(Mathf.Cos(theta) * r, y, Mathf.Sin(theta) * r);
+                if (Physics.Raycast(origin, dir, out RaycastHit hit, burstRange, ~0, QueryTriggerInteraction.Ignore))
+                {
+                    bool isOwl = QueueHit(hit, now, burstWaveSpeed, dotLifetime * 0.88f, 0.95f);
+                    if (isOwl) report.hitOwl = true;
+                    report.hitAnything = true;
+                    report.hitCount++;
+                    distSum += hit.distance;
+
+                    if (hit.distance < report.closestDistance)
+                    {
+                        report.closestDistance = hit.distance;
+                        report.closestPan = Mathf.Clamp(Vector3.Dot(dir, right), -1f, 1f);
+                    }
+                }
+            }
+
+            if (report.hitCount > 0) report.averageDistance = distSum / report.hitCount;
+            else report.closestDistance = burstRange;
+
+            return report;
+        }
+
+        public void EmitFootstepRipple(Vector3 footPos)
+        {
+            float now = Time.time;
+            for (int i = 0; i < 16; i++)
+            {
+                float a = (i / 16f) * Mathf.PI * 2f + Random.Range(-0.15f, 0.15f);
+                float rad = Random.Range(0.25f, 1.35f);
+                Vector3 p = footPos + new Vector3(Mathf.Cos(a) * rad, 0.05f, Mathf.Sin(a) * rad);
+                SpawnCustomDot(p, EvaluateDepthColor(rad, EchoSurfaceType.Environment, _threatBlend), baseDotSize * 0.72f, 2.2f, 0.85f, now);
+            }
+        }
+
+        public void EmitSprayMist(Vector3 origin, Vector3 direction, float range)
+        {
+            float now = Time.time;
+            for (int i = 0; i < 20; i++)
+            {
+                Vector3 spread = direction + Random.insideUnitSphere * 0.24f;
+                spread.Normalize();
+                float dist = Random.Range(0.35f, range);
+                Vector3 p = origin + spread * dist;
+                Color mistCol = Color.Lerp(
+                    new Color(0.55f, 1.0f, 0.92f, 1f),
+                    new Color(0.85f, 0.98f, 1.0f, 1f),
+                    Random.value
+                );
+                SpawnCustomDot(p, mistCol, baseDotSize * Random.Range(0.9f, 1.9f), Random.Range(0.28f, 0.65f), 1.45f, now);
+            }
+        }
+
+        public void EmitPassiveMarker(Vector3 worldPos, EchoSurfaceType type, int count, float radius, float life = 1.6f)
+        {
+            float now = Time.time;
+            for (int i = 0; i < count; i++)
+            {
+                Vector3 offset = Random.onUnitSphere * Random.Range(0.08f, radius * 0.5f);
+                _dots[_writeCursor] = new DotData
+                {
+                    active = true,
+                    position = worldPos + offset,
+                    birthTime = now,
+                    life = life,
+                    size = baseDotSize * Random.Range(0.9f, 1.45f),
+                    depth01 = 0.05f,
+                    surface = type,
+                    brightness = type == EchoSurfaceType.Treasure ? 1.85f : 1.6f,
+                    useCustomColor = false
+                };
+                AdvanceCursor();
+            }
+        }
+
+        public void EmitRepelBurst(Vector3 owlCenter)
+        {
+            float now = Time.time;
+            _pulseFlashOverride = 0.35f;
+            for (int i = 0; i < 75; i++)
+            {
+                Vector3 p = owlCenter + Random.onUnitSphere * Random.Range(0.3f, 2.2f);
+                SpawnCustomDot(p, new Color(0.55f, 1.0f, 0.95f, 1f), baseDotSize * Random.Range(1.1f, 1.9f), Random.Range(0.8f, 1.8f), 2.0f, now);
+            }
+        }
+
+        private bool QueueHit(RaycastHit hit, float now, float waveSpeed, float baseLife, float brightnessScale)
+        {
+            float dist = hit.distance;
+            float arrivalTime = now + dist / Mathf.Max(1f, waveSpeed);
+
+            EchoTarget target = hit.collider.GetComponentInParent<EchoTarget>();
+            EchoSurfaceType surface = target != null ? target.surfaceType : EchoSurfaceType.Environment;
+            float targetBright = target != null ? target.dotBrightness : 1.0f;
+            float targetSize = target != null ? target.dotSizeScale : 1.0f;
+
+            float depth01 = Mathf.Clamp01(dist / maxColorDepth);
+            float sizeDistFactor = Mathf.Lerp(0.76f, 1.88f, Mathf.Clamp01(dist / 28f));
+            float size = baseDotSize * sizeDistFactor * targetSize;
+            float life = baseLife * Mathf.Lerp(1.10f, 0.78f, Mathf.Clamp01(dist / 32f));
+
+            _pendingHits.Add(new PendingHit
+            {
+                triggerTime = arrivalTime,
+                position = hit.point + hit.normal * 0.04f,
+                depth01 = depth01,
+                surface = surface,
+                size = size,
+                life = life,
+                brightness = brightnessScale * targetBright
+            });
+
+            return surface == EchoSurfaceType.Owl;
+        }
+
+        private void SpawnCustomDot(Vector3 pos, Color color, float size, float life, float brightness, float now)
+        {
+            _dots[_writeCursor] = new DotData
+            {
+                active = true,
+                position = pos,
+                birthTime = now,
+                life = life,
+                size = size,
+                brightness = brightness,
+                customColor = color,
+                useCustomColor = true
+            };
+            AdvanceCursor();
+        }
+
+        private void AdvanceCursor()
+        {
+            _writeCursor = (_writeCursor + 1) % maxDots;
+            if (_activeDotHighWater < maxDots) _activeDotHighWater++;
+        }
+
+        private void SpawnWaveRing(Vector3 origin, float speed, float maxRadius)
+        {
+            for (int i = 0; i < _waveRings.Count; i++)
+            {
+                if (!_waveRings[i].active)
+                {
+                    var w = _waveRings[i];
+                    w.active = true;
+                    w.startTime = Time.time;
+                    w.speed = speed;
+                    w.maxRadius = maxRadius;
+                    w.tr.position = origin;
+                    w.tr.localScale = Vector3.one * 0.35f;
+                    w.go.SetActive(true);
+                    _waveRings[i] = w;
+                    return;
+                }
+            }
+        }
+
+        private Color EvaluateDepthColor(float depth01, EchoSurfaceType surface, float threat01)
+        {
+            if (surface == EchoSurfaceType.Treasure)
+            {
+                // Distinct shimmering warm gold/amber so treasures stand out in the dark nest
+                return Color.Lerp(new Color(1.0f, 0.86f, 0.30f, 1f), new Color(1.0f, 0.65f, 0.18f, 1f), depth01 * 0.5f);
+            }
+
+            if (surface == EchoSurfaceType.ExitGate)
+            {
+                return new Color(0.45f, 1.0f, 0.82f, 1f);
+            }
+
+            if (surface == EchoSurfaceType.Owl)
+            {
+                // Owl always glows unmistakably intense crimson-red when struck by sound waves
+                return Color.Lerp(new Color(1.0f, 0.24f, 0.18f, 1f), new Color(0.85f, 0.04f, 0.06f, 1f), depth01 * 0.6f);
+            }
+
+            Color blueCol = SampleGradient(BlueNear, BlueMid, BlueFar, BlueDeep, depth01);
+            Color redCol = SampleGradient(RedNear, RedMid, RedFar, RedDeep, depth01);
+
+            if (surface == EchoSurfaceType.Nest)
+            {
+                blueCol = Color.Lerp(blueCol, new Color(0.45f, 0.82f, 1.0f, 1f), 0.32f);
+                redCol = Color.Lerp(redCol, new Color(1.0f, 0.28f, 0.18f, 1f), 0.25f);
+            }
+
+            return Color.Lerp(blueCol, redCol, threat01);
+        }
+
+        private static Color SampleGradient(Color near, Color mid, Color far, Color deep, float t)
+        {
+            if (t < 0.28f) return Color.Lerp(near, mid, t / 0.28f);
+            if (t < 0.65f) return Color.Lerp(mid, far, (t - 0.28f) / 0.37f);
+            return Color.Lerp(far, deep, (t - 0.65f) / 0.35f);
+        }
+
+        private void Update()
+        {
+            if (_dots == null) return;
+            if (_mainCam == null) _mainCam = Camera.main;
+            if (_mainCam == null) return;
+
+            float dt = Time.deltaTime;
+            float now = Time.time;
+
+            // Snap rapidly to red when owl enters sight; cool gently back to blue when safe
+            float targetThreat = _threatInView ? 1f : 0f;
+            float lerpSpeed = _threatInView ? 10.5f : 2.6f;
+            _threatBlend = Mathf.MoveTowards(_threatBlend, targetThreat, dt * lerpSpeed);
+            if (_pulseFlashOverride > 0f) _pulseFlashOverride = Mathf.Max(0f, _pulseFlashOverride - dt);
+
+            // 1. Trigger pending hits when wavefront arrives
+            for (int i = _pendingHits.Count - 1; i >= 0; i--)
+            {
+                if (now >= _pendingHits[i].triggerTime)
+                {
+                    var h = _pendingHits[i];
+                    _dots[_writeCursor] = new DotData
+                    {
+                        active = true,
+                        position = h.position,
+                        birthTime = now,
+                        life = h.life,
+                        size = h.size,
+                        depth01 = h.depth01,
+                        surface = h.surface,
+                        brightness = h.brightness,
+                        useCustomColor = false
+                    };
+                    AdvanceCursor();
+
+                    int last = _pendingHits.Count - 1;
+                    _pendingHits[i] = _pendingHits[last];
+                    _pendingHits.RemoveAt(last);
+                }
+            }
+
+            // 2. Update subtle expanding wave rings
+            Color ringTint = Color.Lerp(new Color(0.18f, 0.72f, 1.0f, 1f), new Color(1.0f, 0.14f, 0.14f, 1f), _threatBlend);
+            for (int i = 0; i < _waveRings.Count; i++)
+            {
+                var w = _waveRings[i];
+                if (!w.active) continue;
+
+                float radius = (now - w.startTime) * w.speed;
+                if (radius >= w.maxRadius)
+                {
+                    w.active = false;
+                    w.go.SetActive(false);
+                }
+                else
+                {
+                    float u = radius / w.maxRadius;
+                    w.tr.localScale = Vector3.one * (radius * 2f);
+                    ringTint.a = (1f - u) * (1f - u) * 0.20f;
+                    w.mat.SetColor("_Color", ringTint);
+                }
+                _waveRings[i] = w;
+            }
+
+            // 3. Update billboard mesh vertices & dynamic blue/red colors
+            Vector3 camRight = _mainCam.transform.right;
+            Vector3 camUp = _mainCam.transform.up;
+            Vector3 zero = Vector3.zero;
+            Color clear = new Color(0f, 0f, 0f, 0f);
+
+            int count = _activeDotHighWater;
+            for (int i = 0; i < count; i++)
+            {
+                int v = i * 4;
+                if (!_dots[i].active)
+                {
+                    _verts[v + 0] = zero; _verts[v + 1] = zero; _verts[v + 2] = zero; _verts[v + 3] = zero;
+                    _colors[v + 0] = clear; _colors[v + 1] = clear; _colors[v + 2] = clear; _colors[v + 3] = clear;
+                    continue;
+                }
+
+                float age = now - _dots[i].birthTime;
+                if (age >= _dots[i].life)
+                {
+                    _dots[i].active = false;
+                    _verts[v + 0] = zero; _verts[v + 1] = zero; _verts[v + 2] = zero; _verts[v + 3] = zero;
+                    _colors[v + 0] = clear; _colors[v + 1] = clear; _colors[v + 2] = clear; _colors[v + 3] = clear;
+                    continue;
+                }
+
+                float u = age / _dots[i].life;
+                float flash = Mathf.Exp(-age * 7.2f) * 1.15f;
+                float fade = Mathf.Pow(1f - u, 1.65f);
+                float hdr = _dots[i].brightness + flash + _pulseFlashOverride * 0.35f;
+
+                Color baseCol = _dots[i].useCustomColor
+                    ? _dots[i].customColor
+                    : EvaluateDepthColor(_dots[i].depth01, _dots[i].surface, _threatBlend);
+
+                Color c = new Color(baseCol.r * hdr, baseCol.g * hdr, baseCol.b * hdr, fade);
+
+                float s = _dots[i].size * Mathf.Lerp(1.12f, 0.56f, u);
+                Vector3 p = _dots[i].position;
+                Vector3 rx = camRight * s;
+                Vector3 ry = camUp * s;
+
+                _verts[v + 0] = p - rx - ry;
+                _verts[v + 1] = p + rx - ry;
+                _verts[v + 2] = p + rx + ry;
+                _verts[v + 3] = p - rx + ry;
+
+                _colors[v + 0] = c; _colors[v + 1] = c; _colors[v + 2] = c; _colors[v + 3] = c;
+            }
+
+            _mesh.vertices = _verts;
+            _mesh.colors = _colors;
+        }
+    }
+}

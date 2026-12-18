@@ -1,12 +1,14 @@
 using UnityEngine;
+using Yanki.Core;
 
-namespace BatEcho
+namespace Yanki.Levels.DarkNestLevel
 {
     /// <summary>
-    /// A collectible echo-moth that gently hovers in darkness and emits subtle periodic lure pings.
+    /// Valuable treasure resting in the owl's nest, ready to be stolen by the player.
     /// </summary>
-    public class MothTarget : MonoBehaviour
+    public class NestTreasure : MonoBehaviour
     {
+        public string itemName = "Değerli Eşya";
         public bool IsCollected { get; private set; }
 
         private Vector3 _origin;
@@ -16,27 +18,26 @@ namespace BatEcho
         private Transform _ringVisual;
         private float _ringAge = 99f;
 
-        private const float PingInterval = 3.2f;
-        private const float RingDuration = 1.4f;
+        private const float PingInterval = 2.6f;
+        private const float RingDuration = 1.3f;
 
-        public void Initialize(Vector3 origin, Material waveRingMat, float phaseOffset)
+        public void Initialize(string displayName, Vector3 origin, Material waveRingMat, float phaseOffset)
         {
+            itemName = displayName;
             _origin = origin;
             _phase = phaseOffset;
-            _pingTimer = Random.Range(0.4f, PingInterval);
+            _pingTimer = Random.Range(0.2f, PingInterval);
 
             if (waveRingMat != null)
             {
                 _ringMat = new Material(waveRingMat);
-                _ringMat.SetColor("_Color", new Color(0.45f, 0.92f, 1.0f, 0.28f));
+                _ringMat.SetColor("_Color", new Color(1.0f, 0.85f, 0.25f, 0.35f));
 
                 var sphere = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                sphere.name = "MothPingRing";
+                sphere.name = "TreasureRing";
                 Destroy(sphere.GetComponent<Collider>());
                 sphere.transform.SetParent(transform, false);
-                sphere.transform.localPosition = Vector3.zero;
                 sphere.transform.localScale = Vector3.zero;
-
                 var mr = sphere.GetComponent<MeshRenderer>();
                 mr.sharedMaterial = _ringMat;
                 mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -50,21 +51,15 @@ namespace BatEcho
             if (IsCollected) return;
 
             float t = Time.time + _phase;
-            transform.position = _origin + new Vector3(
-                Mathf.Sin(t * 1.15f) * 0.9f,
-                Mathf.Sin(t * 2.1f) * 0.45f,
-                Mathf.Cos(t * 0.85f) * 0.7f
-            );
+            transform.position = _origin + Vector3.up * (Mathf.Sin(t * 2.2f) * 0.14f);
+            transform.Rotate(0f, 42f * Time.deltaTime, 0f, Space.World);
 
             _pingTimer -= Time.deltaTime;
             if (_pingTimer <= 0f)
             {
                 _pingTimer = PingInterval;
                 _ringAge = 0f;
-                if (SonarDotSystem.Instance != null)
-                {
-                    SonarDotSystem.Instance.EmitPassiveMarker(transform.position, EchoSurfaceType.Moth, 18, 0.95f);
-                }
+                SonarDotSystem.Instance?.EmitPassiveMarker(transform.position, EchoSurfaceType.Treasure, 20, 0.9f, 1.8f);
             }
 
             if (_ringVisual != null)
@@ -73,9 +68,9 @@ namespace BatEcho
                 if (_ringAge < RingDuration)
                 {
                     float u = _ringAge / RingDuration;
-                    float scale = Mathf.Lerp(0.4f, 4.8f, 1f - (1f - u) * (1f - u));
+                    float scale = Mathf.Lerp(0.3f, 2.8f, 1f - (1f - u) * (1f - u));
                     _ringVisual.localScale = Vector3.one * scale;
-                    _ringMat.SetColor("_Color", new Color(0.55f, 0.95f, 1.0f, (1f - u) * 0.32f));
+                    _ringMat.SetColor("_Color", new Color(1.0f, 0.86f, 0.28f, (1f - u) * 0.32f));
                     _ringVisual.gameObject.SetActive(true);
                 }
                 else
@@ -89,18 +84,15 @@ namespace BatEcho
         {
             if (IsCollected) return;
             IsCollected = true;
-            if (SonarDotSystem.Instance != null)
-            {
-                SonarDotSystem.Instance.EmitPassiveMarker(transform.position, EchoSurfaceType.Moth, 42, 1.6f);
-            }
+            SonarDotSystem.Instance?.EmitPassiveMarker(transform.position, EchoSurfaceType.Treasure, 40, 1.3f, 1.6f);
             gameObject.SetActive(false);
         }
 
-        public void ResetMoth()
+        public void ResetTreasure()
         {
             IsCollected = false;
             transform.position = _origin;
-            _pingTimer = Random.Range(0.5f, 2.0f);
+            _pingTimer = Random.Range(0.4f, 1.8f);
             _ringAge = 99f;
             gameObject.SetActive(true);
         }
