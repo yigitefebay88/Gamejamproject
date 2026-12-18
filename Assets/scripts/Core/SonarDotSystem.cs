@@ -240,7 +240,6 @@ namespace Yanki.Core
         public PulseReport EmitShoutPulse(Vector3 origin, Vector3 forward, Vector3 right, Vector3 up)
         {
             float redChance = _owlProximity01;
-            SpawnWaveRing(origin, shoutWaveSpeed, shoutRange * 0.45f, redChance);
 
             float now = Time.time;
             float halfRad = shoutConeDegrees * 0.5f * Mathf.Deg2Rad;
@@ -267,6 +266,7 @@ namespace Yanki.Core
 
                 if (Physics.Raycast(origin, dir, out RaycastHit hit, shoutRange, ~0, QueryTriggerInteraction.Ignore))
                 {
+                    if (hit.distance < 0.55f) continue;
                     bool isRedDot = Random.value < redChance;
                     bool isOwl = QueueHit(hit, now, shoutWaveSpeed, dotLifetime, 1.0f, isRedDot);
                     if (isOwl) report.hitOwl = true;
@@ -291,7 +291,6 @@ namespace Yanki.Core
         public PulseReport EmitWideBurst(Vector3 origin, Vector3 right)
         {
             float redChance = _owlProximity01;
-            SpawnWaveRing(origin, burstWaveSpeed, burstRange * 0.65f, redChance);
 
             float now = Time.time;
             const float goldenAngle = 2.39996323f;
@@ -309,6 +308,7 @@ namespace Yanki.Core
                 Vector3 dir = new Vector3(Mathf.Cos(theta) * r, y, Mathf.Sin(theta) * r);
                 if (Physics.Raycast(origin, dir, out RaycastHit hit, burstRange, ~0, QueryTriggerInteraction.Ignore))
                 {
+                    if (hit.distance < 0.55f) continue;
                     bool isRedDot = Random.value < redChance;
                     bool isOwl = QueueHit(hit, now, burstWaveSpeed, dotLifetime * 0.88f, 0.95f, isRedDot);
                     if (isOwl) report.hitOwl = true;
@@ -723,9 +723,9 @@ namespace Yanki.Core
                 }
 
                 float u = age / _dots[i].life;
-                float flash = Mathf.Exp(-age * 7.2f) * 1.15f;
+                float flash = Mathf.Exp(-age * 9.0f) * 0.42f;
                 float fade = Mathf.Pow(1f - u, 1.65f);
-                float hdr = _dots[i].brightness + flash + _pulseFlashOverride * 0.35f;
+                float hdr = Mathf.Min(1.35f, _dots[i].brightness * 0.72f + flash + _pulseFlashOverride * 0.25f);
 
                 Color baseCol = _dots[i].useCustomColor
                     ? _dots[i].customColor

@@ -74,7 +74,7 @@ Shader "BatEcho/SonarDot"
                 float shape = saturate(halo + core * 0.65);
 
                 float alpha = shape * input.color.a;
-                float3 rgb = input.color.rgb * (0.7 + core * 0.85);
+                float3 rgb = input.color.rgb * (0.55 + core * 0.35);
                 return half4(rgb, alpha);
             }
             ENDHLSL
