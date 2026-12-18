@@ -41,8 +41,8 @@ namespace Yanki.Core
         public float maxColorDepth = 26f;
         public float baseDotSize = 0.088f;
 
-        public float ThreatBlend01 => _threatBlend;
-        public bool IsThreatInView => _threatInView;
+        public float ThreatBlend01 => _owlProximity01;
+        public bool IsThreatInView => _owlProximity01 > 0.35f;
 
         private struct DotData
         {
@@ -56,6 +56,7 @@ namespace Yanki.Core
             public float brightness;
             public Color customColor;
             public bool useCustomColor;
+            public bool isRedDot;
         }
 
         private struct PendingHit
@@ -67,6 +68,7 @@ namespace Yanki.Core
             public float size;
             public float life;
             public float brightness;
+            public bool isRedDot;
         }
 
         private struct WaveRingVisual
@@ -97,8 +99,7 @@ namespace Yanki.Core
         private Material _ringMaterial;
         private Camera _mainCam;
 
-        private bool _threatInView;
-        private float _threatBlend;
+        private float _owlProximity01;
         private float _pulseFlashOverride;
 
         // Calm depth-graded blue palette
@@ -201,9 +202,19 @@ namespace Yanki.Core
             }
         }
 
+        /// <summary>
+        /// Sets how close the active owl is (0 = far/safe, 1 = very close).
+        /// On F/Q pulses, this ratio determines how many blue dots are replaced with red dots.
+        /// </summary>
+        public void SetOwlProximity(float proximity01)
+        {
+            _owlProximity01 = Mathf.Clamp01(proximity01);
+        }
+
         public void SetThreatInView(bool inView)
         {
-            _threatInView = inView;
+            if (!inView && _owlProximity01 < 0.01f)
+                _owlProximity01 = 0f;
         }
 
         public void ClearAllDots()
@@ -213,8 +224,7 @@ namespace Yanki.Core
             _pendingHits.Clear();
             _writeCursor = 0;
             _activeDotHighWater = 0;
-            _threatInView = false;
-            _threatBlend = 0f;
+            _owlProximity01 = 0f;
 
             for (int i = 0; i < _waveRings.Count; i++)
             {
@@ -227,7 +237,8 @@ namespace Yanki.Core
 
         public PulseReport EmitShoutPulse(Vector3 origin, Vector3 forward, Vector3 right, Vector3 up)
         {
-            SpawnWaveRing(origin, shoutWaveSpeed, shoutRange * 0.45f);
+            float redChance = _owlProximity01;
+            SpawnWaveRing(origin, shoutWaveSpeed, shoutRange * 0.45f, redChance);
 
             float now = Time.time;
             float halfRad = shoutConeDegrees * 0.5f * Mathf.Deg2Rad;
@@ -254,7 +265,8 @@ namespace Yanki.Core
 
                 if (Physics.Raycast(origin, dir, out RaycastHit hit, shoutRange, ~0, QueryTriggerInteraction.Ignore))
                 {
-                    bool isOwl = QueueHit(hit, now, shoutWaveSpeed, dotLifetime, 1.0f);
+                    bool isRedDot = Random.value < redChance;
+                    bool isOwl = QueueHit(hit, now, shoutWaveSpeed, dotLifetime, 1.0f, isRedDot);
                     if (isOwl) report.hitOwl = true;
                     report.hitAnything = true;
                     report.hitCount++;
@@ -276,7 +288,8 @@ namespace Yanki.Core
 
         public PulseReport EmitWideBurst(Vector3 origin, Vector3 right)
         {
-            SpawnWaveRing(origin, burstWaveSpeed, burstRange * 0.65f);
+            float redChance = _owlProximity01;
+            SpawnWaveRing(origin, burstWaveSpeed, burstRange * 0.65f, redChance);
 
             float now = Time.time;
             const float goldenAngle = 2.39996323f;
@@ -294,7 +307,8 @@ namespace Yanki.Core
                 Vector3 dir = new Vector3(Mathf.Cos(theta) * r, y, Mathf.Sin(theta) * r);
                 if (Physics.Raycast(origin, dir, out RaycastHit hit, burstRange, ~0, QueryTriggerInteraction.Ignore))
                 {
-                    bool isOwl = QueueHit(hit, now, burstWaveSpeed, dotLifetime * 0.88f, 0.95f);
+                    bool isRedDot = Random.value < redChance;
+                    bool isOwl = QueueHit(hit, now, burstWaveSpeed, dotLifetime * 0.88f, 0.95f, isRedDot);
                     if (isOwl) report.hitOwl = true;
                     report.hitAnything = true;
                     report.hitCount++;
@@ -322,7 +336,8 @@ namespace Yanki.Core
                 float a = (i / 16f) * Mathf.PI * 2f + Random.Range(-0.15f, 0.15f);
                 float rad = Random.Range(0.25f, 1.35f);
                 Vector3 p = footPos + new Vector3(Mathf.Cos(a) * rad, 0.05f, Mathf.Sin(a) * rad);
-                SpawnCustomDot(p, EvaluateDepthColor(rad, EchoSurfaceType.Environment, _threatBlend), baseDotSize * 0.72f, 2.2f, 0.85f, now);
+                bool isRed = Random.value < _owlProximity01;
+                SpawnCustomDot(p, EvaluateDepthColor(rad / maxColorDepth, EchoSurfaceType.Environment, isRed), baseDotSize * 0.72f, 2.2f, 0.85f, now);
             }
         }
 
@@ -377,7 +392,7 @@ namespace Yanki.Core
             }
         }
 
-        private bool QueueHit(RaycastHit hit, float now, float waveSpeed, float baseLife, float brightnessScale)
+        private bool QueueHit(RaycastHit hit, float now, float waveSpeed, float baseLife, float brightnessScale, bool isRedDot)
         {
             float dist = hit.distance;
             float arrivalTime = now + dist / Mathf.Max(1f, waveSpeed);
@@ -400,7 +415,8 @@ namespace Yanki.Core
                 surface = surface,
                 size = size,
                 life = life,
-                brightness = brightnessScale * targetBright
+                brightness = brightnessScale * targetBright,
+                isRedDot = isRedDot || surface == EchoSurfaceType.Owl
             });
 
             return surface == EchoSurfaceType.Owl;
@@ -428,7 +444,7 @@ namespace Yanki.Core
             if (_activeDotHighWater < maxDots) _activeDotHighWater++;
         }
 
-        private void SpawnWaveRing(Vector3 origin, float speed, float maxRadius)
+        private void SpawnWaveRing(Vector3 origin, float speed, float maxRadius, float redRatio)
         {
             for (int i = 0; i < _waveRings.Count; i++)
             {
@@ -441,6 +457,8 @@ namespace Yanki.Core
                     w.maxRadius = maxRadius;
                     w.tr.position = origin;
                     w.tr.localScale = Vector3.one * 0.35f;
+                    Color ringCol = Color.Lerp(new Color(0.18f, 0.72f, 1.0f, 0.20f), new Color(1.0f, 0.14f, 0.14f, 0.22f), redRatio);
+                    w.mat.SetColor("_Color", ringCol);
                     w.go.SetActive(true);
                     _waveRings[i] = w;
                     return;
@@ -448,7 +466,7 @@ namespace Yanki.Core
             }
         }
 
-        private Color EvaluateDepthColor(float depth01, EchoSurfaceType surface, float threat01)
+        private Color EvaluateDepthColor(float depth01, EchoSurfaceType surface, bool isRedDot)
         {
             if (surface == EchoSurfaceType.Treasure)
             {
@@ -467,16 +485,18 @@ namespace Yanki.Core
                 return Color.Lerp(new Color(1.0f, 0.24f, 0.18f, 1f), new Color(0.85f, 0.04f, 0.06f, 1f), depth01 * 0.6f);
             }
 
-            Color blueCol = SampleGradient(BlueNear, BlueMid, BlueFar, BlueDeep, depth01);
-            Color redCol = SampleGradient(RedNear, RedMid, RedFar, RedDeep, depth01);
+            Color col = isRedDot
+                ? SampleGradient(RedNear, RedMid, RedFar, RedDeep, depth01)
+                : SampleGradient(BlueNear, BlueMid, BlueFar, BlueDeep, depth01);
 
             if (surface == EchoSurfaceType.Nest)
             {
-                blueCol = Color.Lerp(blueCol, new Color(0.45f, 0.82f, 1.0f, 1f), 0.32f);
-                redCol = Color.Lerp(redCol, new Color(1.0f, 0.28f, 0.18f, 1f), 0.25f);
+                col = isRedDot
+                    ? Color.Lerp(col, new Color(1.0f, 0.28f, 0.18f, 1f), 0.25f)
+                    : Color.Lerp(col, new Color(0.45f, 0.82f, 1.0f, 1f), 0.32f);
             }
 
-            return Color.Lerp(blueCol, redCol, threat01);
+            return col;
         }
 
         private static Color SampleGradient(Color near, Color mid, Color far, Color deep, float t)
@@ -495,10 +515,6 @@ namespace Yanki.Core
             float dt = Time.deltaTime;
             float now = Time.time;
 
-            // Snap rapidly to red when owl enters sight; cool gently back to blue when safe
-            float targetThreat = _threatInView ? 1f : 0f;
-            float lerpSpeed = _threatInView ? 10.5f : 2.6f;
-            _threatBlend = Mathf.MoveTowards(_threatBlend, targetThreat, dt * lerpSpeed);
             if (_pulseFlashOverride > 0f) _pulseFlashOverride = Mathf.Max(0f, _pulseFlashOverride - dt);
 
             // 1. Trigger pending hits when wavefront arrives
@@ -517,7 +533,8 @@ namespace Yanki.Core
                         depth01 = h.depth01,
                         surface = h.surface,
                         brightness = h.brightness,
-                        useCustomColor = false
+                        useCustomColor = false,
+                        isRedDot = h.isRedDot
                     };
                     AdvanceCursor();
 
@@ -527,8 +544,7 @@ namespace Yanki.Core
                 }
             }
 
-            // 2. Update subtle expanding wave rings
-            Color ringTint = Color.Lerp(new Color(0.18f, 0.72f, 1.0f, 1f), new Color(1.0f, 0.14f, 0.14f, 1f), _threatBlend);
+            // 2. Update subtle expanding wave rings (preserving each ring's launch tint)
             for (int i = 0; i < _waveRings.Count; i++)
             {
                 var w = _waveRings[i];
@@ -544,8 +560,9 @@ namespace Yanki.Core
                 {
                     float u = radius / w.maxRadius;
                     w.tr.localScale = Vector3.one * (radius * 2f);
-                    ringTint.a = (1f - u) * (1f - u) * 0.20f;
-                    w.mat.SetColor("_Color", ringTint);
+                    Color ringCol = w.mat.GetColor("_Color");
+                    ringCol.a = (1f - u) * (1f - u) * 0.20f;
+                    w.mat.SetColor("_Color", ringCol);
                 }
                 _waveRings[i] = w;
             }
@@ -583,7 +600,7 @@ namespace Yanki.Core
 
                 Color baseCol = _dots[i].useCustomColor
                     ? _dots[i].customColor
-                    : EvaluateDepthColor(_dots[i].depth01, _dots[i].surface, _threatBlend);
+                    : EvaluateDepthColor(_dots[i].depth01, _dots[i].surface, _dots[i].isRedDot);
 
                 Color c = new Color(baseCol.r * hdr, baseCol.g * hdr, baseCol.b * hdr, fade);
 

@@ -130,45 +130,57 @@ namespace Yanki.Levels.DarkNestLevel
 
         private void BuildOwlNest(Material blackMat, Material waveRingMat)
         {
-            NestCenter = new Vector3(0f, 1.0f, 16.5f);
-            OwlHomePosition = NestCenter + Vector3.up * 2.1f;
+            NestCenter = new Vector3(0f, 0.65f, 16.5f);
+            OwlHomePosition = NestCenter + Vector3.up * 2.2f;
 
             var nestRoot = new GameObject("OwlNest");
             nestRoot.transform.SetParent(transform, false);
 
-            // Raised nest floor platform
-            CreateCylinder(nestRoot.transform, "NestBasePlatform", new Vector3(0f, 0.5f, 16.5f), 7.8f, 1.0f, blackMat, EchoSurfaceType.Nest, 1.15f);
+            // Low raised nest floor platform (y = 0..0.65) so entering from any side feels effortless
+            CreateCylinder(nestRoot.transform, "NestBasePlatform", new Vector3(0f, 0.325f, 16.5f), 7.8f, 0.65f, blackMat, EchoSurfaceType.Nest, 1.15f);
 
-            // Walkable front ramp from floor (y=0) up to nest platform (y=1.0)
-            var ramp = CreateBox(nestRoot.transform, "NestRamp", new Vector3(0f, 0.28f, 7.6f), new Vector3(5.6f, 0.5f, 5.2f), blackMat, EchoSurfaceType.Nest, 1.12f);
-            ramp.transform.localRotation = Quaternion.Euler(-13f, 0f, 0f);
+            // Wide, gentle walkable South front ramp flush with floor (y=0) and platform (y=0.65)
+            var southRamp = CreateBox(nestRoot.transform, "NestRamp_South", new Vector3(0f, 0.22f, 7.65f), new Vector3(7.4f, 0.36f, 4.9f), blackMat, EchoSurfaceType.Nest, 1.15f);
+            southRamp.transform.localRotation = Quaternion.Euler(-9.5f, 0f, 0f);
 
-            // Woven twig rim ring around the nest (reads unmistakably as a giant owl's nest in the dot cloud!)
-            int twigSegments = 18;
+            // West & East flank ramps so the player can sneak in or escape from 3 directions
+            var westRamp = CreateBox(nestRoot.transform, "NestRamp_West", new Vector3(-8.85f, 0.22f, 16.5f), new Vector3(4.9f, 0.36f, 5.2f), blackMat, EchoSurfaceType.Nest, 1.12f);
+            westRamp.transform.localRotation = Quaternion.Euler(0f, 0f, 9.5f);
+
+            var eastRamp = CreateBox(nestRoot.transform, "NestRamp_East", new Vector3(8.85f, 0.22f, 16.5f), new Vector3(4.9f, 0.36f, 5.2f), blackMat, EchoSurfaceType.Nest, 1.12f);
+            eastRamp.transform.localRotation = Quaternion.Euler(0f, 0f, -9.5f);
+
+            // Woven twig rim segments around the nest with wide, clear openings at South (front), West, and East
+            int twigSegments = 24;
             for (int i = 0; i < twigSegments; i++)
             {
-                // Leave a clean opening at the south ramp entry
-                float angle = (i / (float)twigSegments) * Mathf.PI * 2f;
-                float deg = angle * Mathf.Rad2Deg;
-                if (deg > 248f && deg < 292f) continue;
+                float deg = (i / (float)twigSegments) * 360f;
+                // South main entrance opening (225°..315° -> ~10m wide)
+                if (deg >= 225f && deg <= 315f) continue;
+                // West flank entrance opening (158°..202° -> ~5.5m wide)
+                if (deg >= 158f && deg <= 202f) continue;
+                // East flank entrance opening (338°..360° and 0°..22° -> ~5.5m wide)
+                if (deg >= 338f || deg <= 22f) continue;
 
-                Vector3 rimPos = NestCenter + new Vector3(Mathf.Cos(angle) * 7.2f, 0.85f, Mathf.Sin(angle) * 7.2f);
-                var twig = CreateBox(nestRoot.transform, $"NestTwig_{i}", rimPos, new Vector3(2.9f, 1.4f + (i % 2) * 0.45f, 1.15f), blackMat, EchoSurfaceType.Nest, 1.25f);
-                twig.transform.rotation = Quaternion.Euler((i % 3 - 1) * 5f, -deg + 90f, (i % 2 == 0 ? 4f : -4f));
+                float angle = deg * Mathf.Deg2Rad;
+                Vector3 rimPos = NestCenter + new Vector3(Mathf.Cos(angle) * 7.5f, 0.55f, Mathf.Sin(angle) * 7.5f);
+                var twig = CreateBox(nestRoot.transform, $"NestTwig_{i}", rimPos, new Vector3(2.15f, 0.92f + (i % 2) * 0.26f, 0.85f), blackMat, EchoSurfaceType.Nest, 1.25f);
+                // Strictly tangent to the nest circle so twigs never block any opening
+                twig.transform.rotation = Quaternion.Euler(0f, -deg + 90f, 0f);
             }
 
             // Two dramatic backdrop monoliths flanking the owl's roost
             CreateCylinder(nestRoot.transform, "NestRoostPillar_L", new Vector3(-6.2f, 6.5f, 22.8f), 1.45f, 13f, blackMat, EchoSurfaceType.Environment);
             CreateCylinder(nestRoot.transform, "NestRoostPillar_R", new Vector3(6.2f, 6.5f, 22.8f), 1.45f, 13f, blackMat, EchoSurfaceType.Environment);
 
-            // 5 Valuable Treasures placed inside the owl's nest
+            // 5 Valuable Treasures placed inside the owl's nest (y = 1.0 above nest top)
             (string name, Vector3 offset, PrimitiveType shape, Vector3 scale)[] items =
             {
-                ("Altın Kadeh", new Vector3(0.0f, 1.0f, 0.5f), PrimitiveType.Cylinder, new Vector3(0.45f, 0.48f, 0.45f)),
-                ("Parlak Taç", new Vector3(-3.3f, 1.0f, 1.8f), PrimitiveType.Cylinder, new Vector3(0.62f, 0.24f, 0.62f)),
-                ("Zümrüt Yüzük", new Vector3(3.4f, 1.0f, 1.6f), PrimitiveType.Sphere, new Vector3(0.55f, 0.55f, 0.55f)),
-                ("Antik Tılsım", new Vector3(-2.4f, 1.0f, -2.5f), PrimitiveType.Cube, new Vector3(0.52f, 0.62f, 0.26f)),
-                ("Gümüş Kutu", new Vector3(2.6f, 1.0f, -2.3f), PrimitiveType.Cube, new Vector3(0.72f, 0.46f, 0.52f)),
+                ("Altın Kadeh", new Vector3(0.0f, 0.95f, 0.5f), PrimitiveType.Cylinder, new Vector3(0.45f, 0.48f, 0.45f)),
+                ("Parlak Taç", new Vector3(-3.3f, 0.95f, 1.8f), PrimitiveType.Cylinder, new Vector3(0.62f, 0.24f, 0.62f)),
+                ("Zümrüt Yüzük", new Vector3(3.4f, 0.95f, 1.6f), PrimitiveType.Sphere, new Vector3(0.55f, 0.55f, 0.55f)),
+                ("Antik Tılsım", new Vector3(-2.4f, 0.95f, -2.5f), PrimitiveType.Cube, new Vector3(0.52f, 0.62f, 0.26f)),
+                ("Gümüş Kutu", new Vector3(2.6f, 0.95f, -2.3f), PrimitiveType.Cube, new Vector3(0.72f, 0.46f, 0.52f)),
             };
 
             for (int i = 0; i < items.Length; i++)
@@ -228,6 +240,19 @@ namespace Yanki.Levels.DarkNestLevel
             go.transform.SetParent(parent, false);
             go.transform.position = pos;
             go.transform.localScale = new Vector3(radius * 2f, height * 0.5f, radius * 2f);
+
+            // Replace Unity's default CapsuleCollider (which turns wide flat cylinders into huge domes!)
+            // with an exact convex MeshCollider matching the visual cylinder mesh.
+            var cap = go.GetComponent<CapsuleCollider>();
+            if (cap != null)
+            {
+                if (Application.isPlaying) Object.Destroy(cap);
+                else Object.DestroyImmediate(cap);
+            }
+            var mc = go.AddComponent<MeshCollider>();
+            mc.sharedMesh = go.GetComponent<MeshFilter>().sharedMesh;
+            mc.convex = true;
+
             ConfigureEchoRenderer(go, mat, type, brightness);
             return go;
         }

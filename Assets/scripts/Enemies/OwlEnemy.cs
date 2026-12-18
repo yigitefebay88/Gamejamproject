@@ -31,10 +31,12 @@ namespace Yanki.Enemies
         public float recoverDuration = 5.5f;
         public float playerDetectRadius = 14f;
         public float attackRadius = 2.05f;
-        public float viewDetectMaxRange = 32f;
+        public float redDotMaxRange = 26f;
+        public float redDotFullRange = 4.5f;
 
         public OwlState State { get; private set; } = OwlState.Patrol;
         public bool IsInPlayerView { get; private set; }
+        public float ProximityToPlayer01 { get; private set; }
         public Vector3 CenterPosition => transform.position;
         public Transform VisualSocket { get; private set; }
 
@@ -77,7 +79,8 @@ namespace Yanki.Enemies
             if (!active)
             {
                 IsInPlayerView = false;
-                SonarDotSystem.Instance?.SetThreatInView(false);
+                ProximityToPlayer01 = 0f;
+                SonarDotSystem.Instance?.SetOwlProximity(0f);
             }
         }
 
@@ -132,6 +135,8 @@ namespace Yanki.Enemies
             State = OwlState.RetreatingToNest;
             _alertMemoryTimer = 0f;
             IsInPlayerView = false;
+            ProximityToPlayer01 = 0f;
+            SonarDotSystem.Instance?.SetOwlProximity(0f);
             OnOwlScreechRetreat?.Invoke();
             return true;
         }
@@ -341,6 +346,7 @@ namespace Yanki.Enemies
         private void UpdatePlayerViewThreatCheck()
         {
             bool visibleNow = false;
+            float proximity01 = 0f;
 
             if (_player != null && State != OwlState.RetreatingToNest && State != OwlState.Recovering)
             {
@@ -349,18 +355,19 @@ namespace Yanki.Enemies
                 Vector3 toOwl = CenterPosition - eye;
                 float dist = toOwl.magnitude;
 
-                if (dist <= viewDetectMaxRange)
+                // Smooth proximity curve: 0% red at >= 26m, ramps up steeply as owl gets close
+                float linear = 1f - Mathf.Clamp01((dist - redDotFullRange) / Mathf.Max(0.1f, redDotMaxRange - redDotFullRange));
+                proximity01 = Mathf.Pow(linear, 1.35f);
+
+                if (dist <= redDotMaxRange + 6f)
                 {
-                    // Check camera frustum / generous forward field of view
                     float angle = Vector3.Angle(camTr.forward, toOwl);
                     if (angle <= 48f)
                     {
                         if (Physics.Raycast(eye, toOwl.normalized, out RaycastHit hit, dist + 0.2f, ~0, QueryTriggerInteraction.Ignore))
                         {
                             if (hit.collider.GetComponentInParent<OwlEnemy>() == this)
-                            {
                                 visibleNow = true;
-                            }
                         }
                         else
                         {
@@ -371,7 +378,8 @@ namespace Yanki.Enemies
             }
 
             IsInPlayerView = visibleNow;
-            SonarDotSystem.Instance?.SetThreatInView(visibleNow);
+            ProximityToPlayer01 = proximity01;
+            SonarDotSystem.Instance?.SetOwlProximity(proximity01);
         }
 
         private void UpdatePassiveThreatPing(float dt)

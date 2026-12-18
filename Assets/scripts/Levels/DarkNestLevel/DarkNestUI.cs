@@ -138,7 +138,7 @@ namespace Yanki.Levels.DarkNestLevel
             var tip = CreateText(
                 _titlePanel.transform,
                 "Tip",
-                "Baykuş görüş alanına girdiğinde ses ışınların maviden kırmızıya döner. Sprey ile onu yuvasına püskürt!",
+                "Baykuş yaklaştıkça F ile yaydığın mavi noktaların yerine artan sayıda kırmızı noktalar çıkar. Sprey ile onu yuvasına püskürt!",
                 17,
                 FontStyle.Italic,
                 new Color(0.95f, 0.46f, 0.42f, 0.86f),
@@ -164,7 +164,7 @@ namespace Yanki.Levels.DarkNestLevel
             _distText = CreateText(_hudPanel.transform, "DistText", "DERİNLİK: --", 23, FontStyle.Bold, IceBlue, TextAnchor.UpperRight);
             SetRect(_distText.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(360, 36), new Vector2(-36, -28));
 
-            _threatAlertText = CreateText(_hudPanel.transform, "ThreatAlert", "BAYKUŞ GÖRÜŞTE!", 22, FontStyle.Bold, ThreatRed, TextAnchor.UpperRight);
+            _threatAlertText = CreateText(_hudPanel.transform, "ThreatAlert", "BAYKUŞ YAKLAŞIYOR!", 22, FontStyle.Bold, ThreatRed, TextAnchor.UpperRight);
             SetRect(_threatAlertText.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(360, 32), new Vector2(-36, -64));
             _threatAlertText.gameObject.SetActive(false);
 
@@ -305,12 +305,12 @@ namespace Yanki.Levels.DarkNestLevel
             _distText.text = lastEchoDist >= 0f ? $"DERİNLİK: {lastEchoDist:F1} m" : "DERİNLİK: --";
             _distText.color = Color.Lerp(IceBlue, ThreatRed, threatBlend01);
 
-            bool showThreat = threatBlend01 > 0.25f;
+            bool showThreat = threatBlend01 > 0.28f;
             _threatAlertText.gameObject.SetActive(showThreat);
             if (showThreat)
             {
-                float blink = 0.65f + 0.35f * Mathf.Sin(Time.time * 10f);
-                _threatAlertText.color = new Color(ThreatRed.r, ThreatRed.g, ThreatRed.b, blink * threatBlend01);
+                float blink = 0.65f + 0.35f * Mathf.Sin(Time.time * Mathf.Lerp(5f, 12f, threatBlend01));
+                _threatAlertText.color = new Color(ThreatRed.r, ThreatRed.g, ThreatRed.b, blink * Mathf.Clamp01(threatBlend01 * 1.15f));
             }
 
             _muteText.text = isMuted ? "M: SESSİZ" : "M: SES AÇIK";
@@ -323,8 +323,9 @@ namespace Yanki.Levels.DarkNestLevel
             _shoutBarFill.color = shoutReady01 >= 0.99f ? activeAccent : new Color(0.25f, 0.45f, 0.75f, 0.45f);
             _burstBarFill.color = burstReady01 >= 0.99f ? Color.Lerp(SonarBlue, ThreatRed, threatBlend01) : new Color(0.2f, 0.35f, 0.65f, 0.4f);
 
-            // Subtle ambient crimson screen tint when owl is in sight
-            _threatFlashOverlay.color = new Color(0.85f, 0.04f, 0.04f, threatBlend01 * 0.14f);
+            // Subtle edge glow only when owl is genuinely close
+            float overlayAlpha = Mathf.Clamp01((threatBlend01 - 0.35f) / 0.65f) * 0.12f;
+            _threatFlashOverlay.color = new Color(0.85f, 0.04f, 0.04f, overlayAlpha);
 
             if (_damageFlash > 0f)
             {
