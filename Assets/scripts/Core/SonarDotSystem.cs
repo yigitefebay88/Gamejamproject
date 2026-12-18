@@ -23,23 +23,23 @@ namespace Yanki.Core
         public static SonarDotSystem Instance { get; private set; }
 
         [Header("Capacity")]
-        public int maxDots = 18000;
+        public int maxDots = 22000;
 
         [Header("Shout Pulse (F)")]
-        public float shoutRange = 42f;
-        public float shoutConeDegrees = 72f;
-        public int shoutRayCount = 1280;
-        public float shoutWaveSpeed = 28f;
+        public float shoutRange = 54f;
+        public float shoutConeDegrees = 74f;
+        public int shoutRayCount = 1480;
+        public float shoutWaveSpeed = 32f;
 
         [Header("Wide Burst (Q)")]
-        public float burstRange = 22f;
-        public int burstRayCount = 880;
-        public float burstWaveSpeed = 21f;
+        public float burstRange = 28f;
+        public int burstRayCount = 1020;
+        public float burstWaveSpeed = 24f;
 
         [Header("Appearance")]
-        public float dotLifetime = 7.5f;
-        public float maxColorDepth = 26f;
-        public float baseDotSize = 0.088f;
+        public float dotLifetime = 8.5f;
+        public float maxColorDepth = 36f;
+        public float baseDotSize = 0.092f;
 
         public float ThreatBlend01 => _owlProximity01;
         public bool IsThreatInView => _owlProximity01 > 0.35f;

@@ -25,7 +25,7 @@ namespace Yanki.Levels.DarkNestLevel
         public static DarkNestLevelController Instance { get; private set; }
 
         [Header("Level Rules")]
-        public int requiredTreasures = 3;
+        public int requiredTreasures = 5;
 
         [Header("Optional Pre-Assigned Materials")]
         public Material blackOccluderMaterial;
@@ -100,16 +100,22 @@ namespace Yanki.Levels.DarkNestLevel
             _map = mapGo.AddComponent<DarkNestMapBuilder>();
             _map.Build(blackOccluderMaterial, waveRingMaterial);
 
-            // Owl Enemy
+            // Owl Enemy (Prince Owl of the castle)
             var owlGo = new GameObject("OwlEnemy");
             owlGo.transform.SetParent(transform, false);
             _owl = owlGo.AddComponent<OwlEnemy>();
+            _owl.SetCastleBounds(_map.CastleInteriorBounds);
             _owl.Initialize(_map.OwlHomePosition, _map.OwlPatrolWaypoints, blackOccluderMaterial);
             _owl.OnOwlAlerted += () => _audio.PlayOwlAlert();
             _owl.OnOwlScreechRetreat += () =>
             {
                 _audio.PlayOwlRetreatScreech();
-                _ui?.ShowToast("Baykuş yuvasına püskürtüldü!", new Color(0.45f, 1.0f, 0.88f, 1f));
+                _ui?.ShowToast("Prens Baykuş uzaklaştırıldı! (5 sn)", new Color(0.45f, 1.0f, 0.88f, 1f), 2.4f);
+            };
+            _owl.OnOwlRespawned += () =>
+            {
+                _audio.PlayOwlAlert();
+                _ui?.ShowToast("Prens Baykuş yeniden doğdu!", new Color(1.0f, 0.34f, 0.28f, 1f), 1.8f);
             };
 
             // Temporary Human Player
@@ -343,7 +349,7 @@ namespace Yanki.Levels.DarkNestLevel
                 var tr = _map.Treasures[i];
                 if (tr.IsCollected) continue;
 
-                if (Vector3.Distance(pPos, tr.transform.position) <= 2.25f)
+                if (Vector3.Distance(pPos, tr.transform.position) <= 2.75f)
                 {
                     tr.Collect();
                     _stolenCount++;
@@ -355,7 +361,7 @@ namespace Yanki.Levels.DarkNestLevel
                         _exitUnlocked = true;
                         _map.ExitZone.SetUnlocked(true);
                         _audio.PlayExitUnlocked();
-                        _ui.ShowToast("Çıkış kapısı açıldı! Geri kaç!", new Color(0.42f, 1.0f, 0.84f, 1f), 3.0f);
+                        _ui.ShowToast("Şato kapısı açıldı! Çıkışa kaç!", new Color(0.42f, 1.0f, 0.84f, 1f), 3.0f);
                     }
                     else
                     {
@@ -364,7 +370,7 @@ namespace Yanki.Levels.DarkNestLevel
                 }
             }
 
-            if (_exitUnlocked && Vector3.Distance(_player.transform.position, _map.ExitPosition) <= 3.6f)
+            if (_exitUnlocked && Vector3.Distance(_player.transform.position, _map.ExitPosition) <= 4.2f)
             {
                 HandleVictory();
             }

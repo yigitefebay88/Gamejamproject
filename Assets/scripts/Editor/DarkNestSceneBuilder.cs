@@ -15,7 +15,7 @@ namespace Yanki.Editor
         private const string MaterialsDir = "Assets/Materials";
         private const string ScenePath = "Assets/Scenes/DarkNestLevel.unity";
 
-        [MenuItem("Tools/Yanki/Baykuşun Yuvası Levelini Oluştur")]
+        [MenuItem("Tools/Yanki/Prens Baykuşun Şatosu Levelini Oluştur")]
         public static void BuildDarkNestScene()
         {
             EnsureFolder("Assets", "Materials");
@@ -85,7 +85,7 @@ namespace Yanki.Editor
             ctrl.blackOccluderMaterial = blackMat;
             ctrl.sonarDotMaterial = dotMat;
             ctrl.waveRingMaterial = ringMat;
-            ctrl.requiredTreasures = 3;
+            ctrl.requiredTreasures = 5;
 
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene, ScenePath);

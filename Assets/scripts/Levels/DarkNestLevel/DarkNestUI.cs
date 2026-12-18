@@ -114,13 +114,13 @@ namespace Yanki.Levels.DarkNestLevel
             var title = CreateText(_titlePanel.transform, "Title", "YANKI", 94, FontStyle.Bold, IceBlue, TextAnchor.MiddleCenter);
             SetRect(title.rectTransform, new Vector2(0.5f, 0.64f), new Vector2(0.5f, 0.64f), new Vector2(720, 120), Vector2.zero);
 
-            var sub = CreateText(_titlePanel.transform, "Sub", "BAYKUŞUN YUVASI  ·  BÖLÜM 1", 22, FontStyle.Normal, GoldColor, TextAnchor.MiddleCenter);
+            var sub = CreateText(_titlePanel.transform, "Sub", "PRENS BAYKUŞUN ŞATOSU  ·  BÖLÜM 1", 22, FontStyle.Normal, GoldColor, TextAnchor.MiddleCenter);
             SetRect(sub.rectTransform, new Vector2(0.5f, 0.54f), new Vector2(0.5f, 0.54f), new Vector2(720, 38), Vector2.zero);
 
             var desc = CreateText(
                 _titlePanel.transform,
                 "Desc",
-                "Baykuşun yuvasından değerli eşyaları çal ve çıkış kapısına kaç!\n\n" +
+                "Prens Baykuş'un büyük şatosuna dağılmış hazineleri çal ve çıkış kapısına kaç!\n\n" +
                 "WASD : Yürü  ·  Shift : Koş  ·  Space : Zıpla  ·  Fare : Bakış\n" +
                 "F : Bağır & Aydınlat  ·  Q : 360° Yankı  ·  Sol Tık : Baykuş Savar Sprey",
                 20,
@@ -138,13 +138,13 @@ namespace Yanki.Levels.DarkNestLevel
             var tip = CreateText(
                 _titlePanel.transform,
                 "Tip",
-                "Baykuş yaklaştıkça F ile yaydığın mavi noktaların yerine artan sayıda kırmızı noktalar çıkar. Sprey ile onu yuvasına püskürt!",
+                "Baykuş yaklaştıkça mavi noktaların yerine kırmızı noktalar çıkar. Sprey ile onu uzaklaştır (5 sn sonra şatonun rastgele bir yerinde doğar)!",
                 17,
                 FontStyle.Italic,
                 new Color(0.95f, 0.46f, 0.42f, 0.86f),
                 TextAnchor.MiddleCenter
             );
-            SetRect(tip.rectTransform, new Vector2(0.5f, 0.14f), new Vector2(0.5f, 0.14f), new Vector2(980, 36), Vector2.zero);
+            SetRect(tip.rectTransform, new Vector2(0.5f, 0.14f), new Vector2(0.5f, 0.14f), new Vector2(1060, 36), Vector2.zero);
         }
 
         private void BuildHudPanel(Transform root)
@@ -152,10 +152,10 @@ namespace Yanki.Levels.DarkNestLevel
             _hudPanel = CreatePanel(root, "HudPanel", new Color(0f, 0f, 0f, 0f));
             _hudPanel.GetComponent<Image>().raycastTarget = false;
 
-            _objectiveText = CreateText(_hudPanel.transform, "ObjText", "YUVADAN EŞYA ÇAL", 23, FontStyle.Bold, IceBlue, TextAnchor.UpperLeft);
-            SetRect(_objectiveText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(520, 36), new Vector2(36, -28));
+            _objectiveText = CreateText(_hudPanel.transform, "ObjText", "ŞATODAKİ HAZİNELERİ BUL & ÇAL", 23, FontStyle.Bold, IceBlue, TextAnchor.UpperLeft);
+            SetRect(_objectiveText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(560, 36), new Vector2(36, -28));
 
-            _treasureText = CreateText(_hudPanel.transform, "TreasureText", "EŞYA: 0 / 3 (Toplam 5)", 20, FontStyle.Normal, GoldColor, TextAnchor.UpperLeft);
+            _treasureText = CreateText(_hudPanel.transform, "TreasureText", "HAZİNE: 0 / 5 (Toplam 7)", 20, FontStyle.Normal, GoldColor, TextAnchor.UpperLeft);
             SetRect(_treasureText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(420, 30), new Vector2(36, -64));
 
             _healthText = CreateText(_hudPanel.transform, "HealthText", "CAN: ♥♥♥", 22, FontStyle.Bold, new Color(1.0f, 0.42f, 0.42f, 0.95f), TextAnchor.UpperLeft);
@@ -270,11 +270,11 @@ namespace Yanki.Levels.DarkNestLevel
         {
             int mins = Mathf.FloorToInt(elapsed / 60f);
             int secs = Mathf.FloorToInt(elapsed % 60f);
-            _endTitleText.text = victory ? "KAÇIŞ BAŞARILI!" : "BAYKUŞA YAKALANDIN!";
+            _endTitleText.text = victory ? "ŞATODAN KAÇTIN!" : "PRENS BAYKUŞA YAKALANDIN!";
             _endTitleText.color = victory ? GoldColor : ThreatRed;
             _endStatsText.text =
                 $"Süre: {mins:00}:{secs:00}\n" +
-                $"Çalınan Değerli Eşya: {stolen} / {total}\n" +
+                $"Çalınan Hazine: {stolen} / {total}\n" +
                 $"Bağırma / Yankı Sayısı: {shouts}";
         }
 
@@ -294,9 +294,9 @@ namespace Yanki.Levels.DarkNestLevel
             bool shouldFadeHint
         )
         {
-            _objectiveText.text = exitUnlocked ? "ÇIKIŞ KAPISINA KAÇ!" : "YUVADAN DEĞERLİ EŞYA ÇAL";
+            _objectiveText.text = exitUnlocked ? "ŞATO ÇIKIŞINA KAÇ!" : "ŞATODAKİ HAZİNELERİ BUL & ÇAL";
             _objectiveText.color = exitUnlocked ? SprayTeal : (threatBlend01 > 0.35f ? ThreatRed : IceBlue);
-            _treasureText.text = $"EŞYA: {stolen} / {required}  (Toplam {total})";
+            _treasureText.text = $"HAZİNE: {stolen} / {required}  (Toplam {total})";
 
             string hearts = "";
             for (int i = 0; i < maxHealth; i++) hearts += i < health ? "♥" : "♡";

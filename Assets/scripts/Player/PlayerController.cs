@@ -295,7 +295,7 @@ namespace Yanki.Player
             OnShoutEmitted?.Invoke(r);
 
             // Alert owl if player shouted nearby
-            _owl?.HearShout(transform.position, 28f);
+            _owl?.HearShout(transform.position, 34f);
         }
 
         private void EmitWideShout()
@@ -311,7 +311,7 @@ namespace Yanki.Player
             if (r.hitAnything) LastEchoDistance = r.closestDistance;
             OnWideBurstEmitted?.Invoke(r);
 
-            _owl?.HearShout(transform.position, 32f);
+            _owl?.HearShout(transform.position, 38f);
         }
     }
 }

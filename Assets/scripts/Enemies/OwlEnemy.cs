@@ -10,14 +10,13 @@ namespace Yanki.Enemies
     {
         Patrol,
         AlertChase,
-        RetreatingToNest,
-        Recovering
+        Respawning
     }
 
     /// <summary>
-    /// Owl enemy guarding its treasure nest.
-    /// Listens for the player's shouts, stalks across the dark hall, turns player sonar rays RED
-    /// while visible in the player's field of view, and retreats to its nest when hit by the spray.
+    /// Prince Owl enemy haunting its grand dark castle.
+    /// Listens for the player's shouts, stalks across the wings, turns player sonar rays RED
+    /// while close/visible, and vanishes when sprayed to respawn at a random spot in the castle after 5 seconds.
     /// </summary>
     public class OwlEnemy : MonoBehaviour
     {
@@ -25,10 +24,10 @@ namespace Yanki.Enemies
         public GameObject customOwlPrefab;
 
         [Header("AI Tuning")]
-        public float patrolSpeed = 3.2f;
-        public float chaseSpeed = 4.65f;
-        public float retreatSpeed = 9.4f;
-        public float recoverDuration = 5.5f;
+        public float patrolSpeed = 4.2f;
+        public float chaseSpeed = 5.0f;
+        public float minRespawnDistanceFromPlayer = 12f;
+        public float respawnDuration = 5.0f;
         public float playerDetectRadius = 14f;
         public float attackRadius = 2.05f;
         public float redDotMaxRange = 26f;
@@ -37,21 +36,26 @@ namespace Yanki.Enemies
         public OwlState State { get; private set; } = OwlState.Patrol;
         public bool IsInPlayerView { get; private set; }
         public float ProximityToPlayer01 { get; private set; }
+        public float RespawnRemaining => State == OwlState.Respawning ? Mathf.Max(0f, _respawnTimer) : 0f;
         public Vector3 CenterPosition => transform.position;
         public Transform VisualSocket { get; private set; }
 
         public event Action OnOwlAlerted;
         public event Action OnOwlScreechRetreat;
+        public event Action OnOwlRespawned;
 
         private Vector3 _nestHome;
+        private Bounds _castleBounds = new Bounds(new Vector3(0f, 3.2f, 2f), new Vector3(81f, 6f, 85f));
         private readonly List<Vector3> _patrolPoints = new List<Vector3>();
         private int _patrolIndex;
         private Vector3 _lastHeardPos;
+        private Vector3 _respawnPosition;
         private float _alertMemoryTimer;
-        private float _recoverTimer;
+        private float _respawnTimer;
         private float _pingTimer = 2.2f;
         private float _flapPhase;
 
+        private SphereCollider _collider;
         private Transform _leftWing;
         private Transform _rightWing;
         private PlayerController _player;
@@ -66,6 +70,11 @@ namespace Yanki.Enemies
 
             BuildVisual(blackMat);
             ResetOwl();
+        }
+
+        public void SetCastleBounds(Bounds bounds)
+        {
+            _castleBounds = bounds;
         }
 
         public void SetPlayerReference(PlayerController player)
@@ -90,15 +99,17 @@ namespace Yanki.Enemies
             State = OwlState.Patrol;
             _patrolIndex = 0;
             _alertMemoryTimer = 0f;
-            _recoverTimer = 0f;
+            _respawnTimer = 0f;
             _pingTimer = 1.6f;
             IsInPlayerView = false;
+            ProximityToPlayer01 = 0f;
+            SetPresenceVisible(true);
         }
 
         public void HearShout(Vector3 shoutPos, float hearingRange)
         {
             if (!_active) return;
-            if (State == OwlState.RetreatingToNest || State == OwlState.Recovering) return;
+            if (State == OwlState.Respawning) return;
 
             float dist = Vector3.Distance(transform.position, shoutPos);
             if (dist <= hearingRange)
@@ -116,7 +127,7 @@ namespace Yanki.Enemies
         public void AlertFromTreasureStolen(Vector3 thiefPos)
         {
             if (!_active) return;
-            if (State == OwlState.RetreatingToNest || State == OwlState.Recovering) return;
+            if (State == OwlState.Respawning) return;
 
             _lastHeardPos = thiefPos + Vector3.up * 1.4f;
             _alertMemoryTimer = 11f;
@@ -125,28 +136,97 @@ namespace Yanki.Enemies
         }
 
         /// <summary>
-        /// Called by the player's Owl Repellent Spray. Sends the owl fleeing back to its nest.
+        /// Called by the player's Owl Repellent Spray.
+        /// Vanishes the Prince Owl and schedules a respawn at a random clear spot in the castle after 5 seconds.
         /// </summary>
         public bool ApplyRepellentSpray()
         {
-            if (State == OwlState.RetreatingToNest || State == OwlState.Recovering)
+            if (State == OwlState.Respawning)
                 return false;
 
-            State = OwlState.RetreatingToNest;
+            Vector3 referencePos = _player != null ? _player.transform.position : transform.position;
+            _respawnPosition = FindRandomRespawnPoint(referencePos);
+            _respawnTimer = respawnDuration;
             _alertMemoryTimer = 0f;
+            State = OwlState.Respawning;
+
             IsInPlayerView = false;
             ProximityToPlayer01 = 0f;
             SonarDotSystem.Instance?.SetOwlProximity(0f);
+
+            // Hide visuals & disable hit collider during respawn cooldown.
+            // Keep transform at hit spot briefly so EmitRepelBurst bursts right on the owl;
+            // position moves to _respawnPosition when respawn completes.
+            SetPresenceVisible(false);
+
             OnOwlScreechRetreat?.Invoke();
             return true;
+        }
+
+        private void SetPresenceVisible(bool visible)
+        {
+            if (VisualSocket != null) VisualSocket.gameObject.SetActive(visible);
+            if (_collider != null) _collider.enabled = visible;
+        }
+
+        private Vector3 FindRandomRespawnPoint(Vector3 playerPos)
+        {
+            float spawnY = Mathf.Clamp(_nestHome.y, 2.8f, 4.5f);
+            float minDistSqr = minRespawnDistanceFromPlayer * minRespawnDistanceFromPlayer;
+
+            Vector3 fallback = _nestHome;
+            float bestDistSqr = -1f;
+
+            // Pick a random unobstructed spot anywhere inside the castle (avoiding right on top of the player)
+            for (int attempt = 0; attempt < 40; attempt++)
+            {
+                float x = UnityEngine.Random.Range(_castleBounds.min.x, _castleBounds.max.x);
+                float z = UnityEngine.Random.Range(_castleBounds.min.z, _castleBounds.max.z);
+                Vector3 candidate = new Vector3(x, spawnY, z);
+
+                float dx = candidate.x - playerPos.x;
+                float dz = candidate.z - playerPos.z;
+                float distSqr = dx * dx + dz * dz;
+
+                if (distSqr > bestDistSqr)
+                {
+                    bestDistSqr = distSqr;
+                    fallback = candidate;
+                }
+
+                if (distSqr < minDistSqr) continue;
+
+                bool clear = !Physics.CheckSphere(candidate, 1.35f, ~0, QueryTriggerInteraction.Ignore);
+                if (clear)
+                    return candidate;
+            }
+
+            return fallback;
+        }
+
+        private int FindNearestPatrolIndex(Vector3 pos)
+        {
+            if (_patrolPoints.Count == 0) return 0;
+            int best = 0;
+            float bestSqr = float.MaxValue;
+            for (int i = 0; i < _patrolPoints.Count; i++)
+            {
+                float sqr = (_patrolPoints[i] - pos).sqrMagnitude;
+                if (sqr < bestSqr)
+                {
+                    bestSqr = sqr;
+                    best = i;
+                }
+            }
+            return best;
         }
 
         private void BuildVisual(Material blackMat)
         {
             // Physics/sonar hit collider covering owl body and wing silhouette
-            var col = gameObject.AddComponent<SphereCollider>();
-            col.radius = 1.15f;
-            col.isTrigger = false;
+            _collider = gameObject.AddComponent<SphereCollider>();
+            _collider.radius = 1.15f;
+            _collider.isTrigger = false;
 
             var echo = gameObject.AddComponent<EchoTarget>();
             echo.surfaceType = EchoSurfaceType.Owl;
@@ -163,8 +243,8 @@ namespace Yanki.Enemies
                 return;
             }
 
-            // Temporary geometric owl placeholder (swap cleanly later via customOwlPrefab)
-            var root = new GameObject("PlaceholderOwl_SwapMeLater");
+            // Temporary geometric Prince Owl placeholder (swap cleanly later via customOwlPrefab)
+            var root = new GameObject("PlaceholderPrinceOwl_SwapMeLater");
             root.transform.SetParent(VisualSocket, false);
 
             var body = CreatePart(PrimitiveType.Capsule, "Body", root.transform, Vector3.zero, new Vector3(1.1f, 0.95f, 0.95f), blackMat);
@@ -177,6 +257,15 @@ namespace Yanki.Enemies
             earL.transform.localRotation = Quaternion.Euler(0f, 0f, 22f);
             var earR = CreatePart(PrimitiveType.Cube, "EarTuft_R", root.transform, new Vector3(0.32f, 1.30f, 0.22f), new Vector3(0.18f, 0.42f, 0.16f), blackMat);
             earR.transform.localRotation = Quaternion.Euler(0f, 0f, -22f);
+
+            // Subtle royal prince crown silhouette perched between the ear tufts
+            Shader unlitShader = Shader.Find("Universal Render Pipeline/Unlit");
+            var crownMat = new Material(unlitShader != null ? unlitShader : Shader.Find("BatEcho/BlackOccluder"));
+            crownMat.SetColor("_BaseColor", new Color(0.95f, 0.78f, 0.22f, 1f));
+            CreatePart(PrimitiveType.Cylinder, "PrinceCrownBand", root.transform, new Vector3(0f, 1.28f, 0.26f), new Vector3(0.46f, 0.08f, 0.46f), crownMat);
+            CreatePart(PrimitiveType.Cube, "CrownSpire_C", root.transform, new Vector3(0f, 1.44f, 0.44f), new Vector3(0.10f, 0.22f, 0.08f), crownMat);
+            CreatePart(PrimitiveType.Cube, "CrownSpire_L", root.transform, new Vector3(-0.16f, 1.40f, 0.36f), new Vector3(0.08f, 0.16f, 0.08f), crownMat);
+            CreatePart(PrimitiveType.Cube, "CrownSpire_R", root.transform, new Vector3(0.16f, 1.40f, 0.36f), new Vector3(0.08f, 0.16f, 0.08f), crownMat);
 
             // Hooked beak
             var beak = CreatePart(PrimitiveType.Cube, "Beak", root.transform, new Vector3(0f, 0.78f, 0.72f), new Vector3(0.16f, 0.18f, 0.28f), blackMat);
@@ -283,22 +372,17 @@ namespace Yanki.Enemies
                     }
                     break;
 
-                case OwlState.RetreatingToNest:
-                    Vector3 retreatTarget = _nestHome + Vector3.up * 0.6f;
-                    MoveToward(retreatTarget, retreatSpeed, dt);
-                    if (Vector3.Distance(transform.position, retreatTarget) < 1.35f)
+                case OwlState.Respawning:
+                    _respawnTimer -= dt;
+                    if (_respawnTimer <= 0f)
                     {
-                        transform.position = _nestHome;
-                        State = OwlState.Recovering;
-                        _recoverTimer = recoverDuration;
-                    }
-                    break;
-
-                case OwlState.Recovering:
-                    _recoverTimer -= dt;
-                    if (_recoverTimer <= 0f)
-                    {
+                        transform.position = _respawnPosition;
+                        _patrolIndex = FindNearestPatrolIndex(_respawnPosition);
                         State = OwlState.Patrol;
+                        _pingTimer = 2.4f;
+                        SetPresenceVisible(true);
+                        SonarDotSystem.Instance?.EmitPassiveMarker(CenterPosition, EchoSurfaceType.Owl, 34, 2.0f, 1.25f);
+                        OnOwlRespawned?.Invoke();
                     }
                     break;
             }
@@ -327,15 +411,11 @@ namespace Yanki.Enemies
         {
             if (_leftWing == null || _rightWing == null) return;
 
-            if (State == OwlState.Recovering)
-            {
-                _leftWing.localRotation = Quaternion.Slerp(_leftWing.localRotation, Quaternion.Euler(0f, 0f, -55f), dt * 6f);
-                _rightWing.localRotation = Quaternion.Slerp(_rightWing.localRotation, Quaternion.Euler(0f, 0f, 55f), dt * 6f);
+            if (State == OwlState.Respawning)
                 return;
-            }
 
-            float flapSpeed = State == OwlState.RetreatingToNest ? 16f : (State == OwlState.AlertChase ? 10.5f : 5.6f);
-            float flapAmp = State == OwlState.RetreatingToNest ? 44f : 32f;
+            float flapSpeed = State == OwlState.AlertChase ? 10.5f : 5.6f;
+            float flapAmp = 32f;
             _flapPhase += dt * flapSpeed;
             float angle = Mathf.Sin(_flapPhase) * flapAmp;
 
@@ -348,7 +428,7 @@ namespace Yanki.Enemies
             bool visibleNow = false;
             float proximity01 = 0f;
 
-            if (_player != null && State != OwlState.RetreatingToNest && State != OwlState.Recovering)
+            if (_player != null && State != OwlState.Respawning)
             {
                 Transform camTr = _player.CameraTransform;
                 Vector3 eye = camTr.position;
@@ -384,14 +464,15 @@ namespace Yanki.Enemies
 
         private void UpdatePassiveThreatPing(float dt)
         {
+            if (State == OwlState.Respawning) return;
+
             _pingTimer -= dt;
             if (_pingTimer <= 0f)
             {
                 _pingTimer = State == OwlState.AlertChase ? 1.5f : 3.1f;
                 if (SonarDotSystem.Instance != null)
                 {
-                    EchoSurfaceType t = State == OwlState.RetreatingToNest ? EchoSurfaceType.ExitGate : EchoSurfaceType.Owl;
-                    SonarDotSystem.Instance.EmitPassiveMarker(CenterPosition, t, 22, 1.8f, 1.15f);
+                    SonarDotSystem.Instance.EmitPassiveMarker(CenterPosition, EchoSurfaceType.Owl, 22, 1.8f, 1.15f);
                 }
             }
         }
