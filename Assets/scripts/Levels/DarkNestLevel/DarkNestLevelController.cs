@@ -42,11 +42,23 @@ namespace Yanki.Levels.DarkNestLevel
         private DarkNestAudioSynth _audio;
         private DarkNestUI _ui;
 
+        private const string PrefMouseSens = "Yanki_MouseSens";
+        private const string PrefMuted = "Yanki_Muted";
+        private const string PrefBestTime = "Yanki_BestTime";
+
         private int _stolenCount;
         private bool _exitUnlocked;
         private float _elapsed;
-        private float _titleDemoTimer = 0.35f;
+        private float _titleDemoTimer = 0.25f;
+        private float _menuEchoCooldown;
+        private float _bestTime = -1f;
+        private bool _isNewRecord;
         private bool _initialized;
+
+        public float MouseSensitivity => _player != null ? _player.mouseSensitivity : PlayerPrefs.GetFloat(PrefMouseSens, 0.16f);
+        public bool IsMuted => _audio != null && _audio.IsMuted;
+        public float BestTime => _bestTime;
+        public bool IsNewRecord => _isNewRecord;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void AutoBootstrap()
@@ -87,6 +99,10 @@ namespace Yanki.Levels.DarkNestLevel
             audioGo.transform.SetParent(transform, false);
             _audio = audioGo.AddComponent<DarkNestAudioSynth>();
             _audio.Initialize();
+            if (PlayerPrefs.GetInt(PrefMuted, 0) == 1 && !_audio.IsMuted)
+                _audio.ToggleMute();
+
+            _bestTime = PlayerPrefs.GetFloat(PrefBestTime, -1f);
 
             // Sonar Point Cloud System
             var sonarGo = new GameObject("SonarDotSystem");
@@ -125,6 +141,7 @@ namespace Yanki.Levels.DarkNestLevel
             _player.Initialize(_mainCam, blackOccluderMaterial, waveRingMaterial);
             _player.SetOwlReference(_owl);
             _player.PlaceAt(_map.PlayerSpawnPosition, _map.PlayerSpawnYaw);
+            _player.mouseSensitivity = Mathf.Clamp(PlayerPrefs.GetFloat(PrefMouseSens, 0.16f), 0.06f, 0.40f);
             _player.SetControlEnabled(false);
 
             _player.OnShoutEmitted += r => _audio.PlayHumanShout(r);
@@ -149,6 +166,17 @@ namespace Yanki.Levels.DarkNestLevel
 
             State = LevelState.Title;
             _ui.SetState(State);
+            PositionTitleCamera(0f);
+            _sonar.EmitCastleEntranceCloud(-13f, 3.8f);
+        }
+
+        private void PositionTitleCamera(float t)
+        {
+            if (_mainCam == null) return;
+            float yaw = Mathf.Sin(t * 0.22f) * 8.5f;
+            float pitch = -6.2f + Mathf.Sin(t * 0.18f) * 1.8f; // slight upward tilt framing the tall arched gate & towers
+            _mainCam.transform.position = new Vector3(Mathf.Sin(t * 0.16f) * 0.65f, 3.1f, -35.2f);
+            _mainCam.transform.rotation = Quaternion.Euler(pitch, yaw, 0f);
         }
 
         private void ConfigurePitchBlackEnvironment()
@@ -207,10 +235,17 @@ namespace Yanki.Levels.DarkNestLevel
 
         public void StartLevel()
         {
+            _sonar.ClearAllDots();
+            for (int i = 0; i < _map.Treasures.Count; i++)
+            {
+                _map.Treasures[i].ResetTreasure();
+            }
             _stolenCount = 0;
             _exitUnlocked = false;
             _elapsed = 0f;
+            _isNewRecord = false;
             _map.ExitZone.SetUnlocked(false);
+            _player.PlaceAt(_map.PlayerSpawnPosition, _map.PlayerSpawnYaw);
             _owl.ResetOwl();
             _owl.SetActive(true);
             _player.SetControlEnabled(true);
@@ -218,6 +253,84 @@ namespace Yanki.Levels.DarkNestLevel
             State = LevelState.Playing;
             _ui.SetState(State);
             _player.TriggerWelcomeShout();
+        }
+
+        public void ReturnToMainMenu()
+        {
+            _sonar.ClearAllDots();
+            for (int i = 0; i < _map.Treasures.Count; i++)
+            {
+                _map.Treasures[i].ResetTreasure();
+            }
+            _stolenCount = 0;
+            _exitUnlocked = false;
+            _elapsed = 0f;
+            _isNewRecord = false;
+            _titleDemoTimer = 0.25f;
+            _map.ExitZone.SetUnlocked(false);
+            _audio.SetSpraying(false);
+            _audio.SetThreatIntensity(0f);
+
+            _owl.ResetOwl();
+            _owl.SetActive(false);
+            _player.PlaceAt(_map.PlayerSpawnPosition, _map.PlayerSpawnYaw);
+            _player.SetControlEnabled(false);
+
+            State = LevelState.Title;
+            _ui.SetState(State);
+            _ui.RefreshMenuData();
+            PositionTitleCamera(Time.time);
+            _sonar.EmitCastleEntranceCloud(-13f, 3.8f);
+        }
+
+        public void ToggleMute()
+        {
+            if (_audio == null) return;
+            _audio.ToggleMute();
+            PlayerPrefs.SetInt(PrefMuted, _audio.IsMuted ? 1 : 0);
+            PlayerPrefs.Save();
+            _ui?.RefreshMenuData();
+        }
+
+        public void SetMouseSensitivity(float value)
+        {
+            float clamped = Mathf.Clamp(value, 0.06f, 0.40f);
+            if (_player != null) _player.mouseSensitivity = clamped;
+            PlayerPrefs.SetFloat(PrefMouseSens, clamped);
+            PlayerPrefs.Save();
+        }
+
+        public void ResetBestTime()
+        {
+            _bestTime = -1f;
+            PlayerPrefs.DeleteKey(PrefBestTime);
+            PlayerPrefs.Save();
+            _ui?.RefreshMenuData();
+        }
+
+        public void TriggerMenuEchoPulse()
+        {
+            if (State != LevelState.Title || _menuEchoCooldown > 0f || _sonar == null || _mainCam == null)
+                return;
+
+            _menuEchoCooldown = 0.35f;
+            _titleDemoTimer = 2.6f;
+            PulseReport report = _sonar.EmitShoutPulse(
+                _mainCam.transform.position,
+                _mainCam.transform.forward,
+                _mainCam.transform.right,
+                _mainCam.transform.up
+            );
+            _audio?.PlayHumanShout(report);
+        }
+
+        public void QuitGame()
+        {
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
         }
 
         public void ResumeLevel()
@@ -269,7 +382,16 @@ namespace Yanki.Levels.DarkNestLevel
             _audio.PlayVictory();
             _owl.SetActive(false);
             _player.SetControlEnabled(false);
-            _ui.SetEndScreen(true, _elapsed, _stolenCount, _map.Treasures.Count, _player.ShoutsEmitted);
+
+            _isNewRecord = _bestTime < 0f || _elapsed < _bestTime;
+            if (_isNewRecord)
+            {
+                _bestTime = _elapsed;
+                PlayerPrefs.SetFloat(PrefBestTime, _bestTime);
+                PlayerPrefs.Save();
+            }
+
+            _ui.SetEndScreen(true, _elapsed, _stolenCount, _map.Treasures.Count, _player.ShoutsEmitted, _bestTime, _isNewRecord);
             _ui.SetState(State);
         }
 
@@ -280,7 +402,7 @@ namespace Yanki.Levels.DarkNestLevel
             _audio.SetThreatIntensity(0f);
             _owl.SetActive(false);
             _player.SetControlEnabled(false);
-            _ui.SetEndScreen(false, _elapsed, _stolenCount, _map.Treasures.Count, _player.ShoutsEmitted);
+            _ui.SetEndScreen(false, _elapsed, _stolenCount, _map.Treasures.Count, _player.ShoutsEmitted, _bestTime, false);
             _ui.SetState(State);
         }
 
@@ -288,14 +410,21 @@ namespace Yanki.Levels.DarkNestLevel
         {
             if (!_initialized) return;
 
+            if (_menuEchoCooldown > 0f) _menuEchoCooldown -= Time.deltaTime;
+
             var kb = Keyboard.current;
             if (kb != null)
             {
-                if (kb.mKey.wasPressedThisFrame) _audio.ToggleMute();
+                if (kb.mKey.wasPressedThisFrame) ToggleMute();
                 if (kb.escapeKey.wasPressedThisFrame || kb.tabKey.wasPressedThisFrame)
                 {
-                    if (State == LevelState.Playing) PauseLevel();
+                    if (State == LevelState.Title) _ui?.CloseMenuSubpanels();
+                    else if (State == LevelState.Playing) PauseLevel();
                     else if (State == LevelState.Paused) ResumeLevel();
+                }
+                if (kb.fKey.wasPressedThisFrame && State == LevelState.Title)
+                {
+                    TriggerMenuEchoPulse();
                 }
                 if (kb.rKey.wasPressedThisFrame && State != LevelState.Title)
                 {
@@ -305,14 +434,23 @@ namespace Yanki.Levels.DarkNestLevel
 
             if (State == LevelState.Title)
             {
+                // Gentle cinematic sway facing straight at the dotted castle keep entrance
+                PositionTitleCamera(Time.time);
+
                 _titleDemoTimer -= Time.deltaTime;
                 if (_titleDemoTimer <= 0f)
                 {
-                    _titleDemoTimer = 2.7f;
-                    float sway = Mathf.Sin(Time.time * 0.5f) * 16f;
-                    Quaternion rot = Quaternion.Euler(2f, sway, 0f);
-                    _sonar.EmitShoutPulse(_map.PlayerSpawnPosition + Vector3.up * 1.6f, rot * Vector3.forward, rot * Vector3.right, rot * Vector3.up);
+                    _titleDemoTimer = 1.95f;
+                    _sonar.EmitCastleEntranceCloud(-13f, 3.6f);
+                    // Subtle live pulse sweeping across the courtyard so dots feel alive
+                    _sonar.EmitShoutPulse(
+                        _mainCam.transform.position,
+                        _mainCam.transform.forward,
+                        _mainCam.transform.right,
+                        _mainCam.transform.up
+                    );
                 }
+                _ui?.UpdateTitleAnimation();
                 return;
             }
 

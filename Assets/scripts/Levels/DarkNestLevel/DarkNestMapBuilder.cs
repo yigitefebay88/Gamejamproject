@@ -162,12 +162,17 @@ namespace Yanki.Levels.DarkNestLevel
             var yard = new GameObject("EntranceCourtyard");
             yard.transform.SetParent(transform, false);
 
-            // Grand central stone fountain landmark
-            Vector3 fPos = new Vector3(0f, 0f, -26.5f);
-            CreateCylinder(yard.transform, "FountainBase", fPos + Vector3.up * 0.45f, 4.2f, 0.9f, blackMat, EchoSurfaceType.Nest, 1.18f);
-            CreateCylinder(yard.transform, "FountainColumn", fPos + Vector3.up * 2.1f, 0.9f, 3.6f, blackMat, EchoSurfaceType.Nest, 1.22f);
-            CreateCylinder(yard.transform, "FountainBowl", fPos + Vector3.up * 3.1f, 2.2f, 0.45f, blackMat, EchoSurfaceType.Nest, 1.25f);
-            CreateSphere(yard.transform, "FountainFinial", fPos + Vector3.up * 4.25f, 0.65f, blackMat, EchoSurfaceType.Nest, 1.3f);
+            // Two symmetrical royal fountains flanking the grand entrance vista
+            // (keeps the central sightline straight to the twin-towered castle gate completely open!)
+            float[] fountainXs = { -18f, 18f };
+            for (int fi = 0; fi < fountainXs.Length; fi++)
+            {
+                Vector3 fPos = new Vector3(fountainXs[fi], 0f, -26.5f);
+                CreateCylinder(yard.transform, $"FountainBase_{fi}", fPos + Vector3.up * 0.40f, 2.8f, 0.8f, blackMat, EchoSurfaceType.Nest, 1.18f);
+                CreateCylinder(yard.transform, $"FountainColumn_{fi}", fPos + Vector3.up * 1.85f, 0.7f, 3.0f, blackMat, EchoSurfaceType.Nest, 1.22f);
+                CreateCylinder(yard.transform, $"FountainBowl_{fi}", fPos + Vector3.up * 2.75f, 1.65f, 0.42f, blackMat, EchoSurfaceType.Nest, 1.25f);
+                CreateSphere(yard.transform, $"FountainFinial_{fi}", fPos + Vector3.up * 3.7f, 0.52f, blackMat, EchoSurfaceType.Nest, 1.3f);
+            }
 
             // Courtyard colonnade pillars framing the royal approach
             float[] zCols = { -32f, -21f };
@@ -179,10 +184,6 @@ namespace Yanki.Levels.DarkNestLevel
                     CreateCylinder(yard.transform, $"YardPillar_{zi}_{xi}", new Vector3(xCols[xi], WallHeight * 0.5f, zCols[zi]), 1.15f, WallHeight, blackMat, EchoSurfaceType.Environment, 1.1f);
                 }
             }
-
-            // Low parapet cover walls in the courtyard for stealth peeking
-            CreateBox(yard.transform, "YardCover_W", new Vector3(-18f, 1.1f, -26.5f), new Vector3(5.2f, 2.2f, 1.0f), blackMat, EchoSurfaceType.Environment);
-            CreateBox(yard.transform, "YardCover_E", new Vector3(18f, 1.1f, -26.5f), new Vector3(5.2f, 2.2f, 1.0f), blackMat, EchoSurfaceType.Environment);
 
             // SW Guard Post & SE Alcove crates / plinths
             CreateBox(yard.transform, "GuardBench_SW", new Vector3(-34.5f, 0.6f, -26.5f), new Vector3(1.8f, 1.2f, 5.2f), blackMat, EchoSurfaceType.Environment);
@@ -206,6 +207,17 @@ namespace Yanki.Levels.DarkNestLevel
             CreateLintelX(walls.transform, "SouthArchLintel_W", -29f, -21f, -13f, 8.2f, WallHeight, WallThickness, blackMat);
             CreateLintelX(walls.transform, "SouthArchLintel_C", -6f, 6f, -13f, 9.6f, WallHeight, WallThickness, blackMat);
             CreateLintelX(walls.transform, "SouthArchLintel_E", 21f, 29f, -13f, 8.2f, WallHeight, WallThickness, blackMat);
+
+            // Iconic twin flanking gate towers & battlements on the castle keep entrance (clear of [-6, 6] opening)
+            CreateCylinder(walls.transform, "KeepGateTower_L", new Vector3(-7.8f, WallHeight * 0.5f, -13f), 1.75f, WallHeight, blackMat, EchoSurfaceType.Nest, 1.25f);
+            CreateCylinder(walls.transform, "KeepGateTower_R", new Vector3(7.8f, WallHeight * 0.5f, -13f), 1.75f, WallHeight, blackMat, EchoSurfaceType.Nest, 1.25f);
+            for (int mx = -5; mx <= 5; mx += 2)
+            {
+                CreateBox(walls.transform, $"KeepMerlon_{mx}", new Vector3(mx, 11.4f, -13.95f), new Vector3(1.1f, 1.8f, 0.7f), blackMat, EchoSurfaceType.Nest, 1.28f);
+            }
+            // Stepped arch corbels softening the top corners of the grand castle doorway
+            CreateBox(walls.transform, "KeepArchCorbel_L", new Vector3(-5.25f, 8.95f, -13f), new Vector3(1.5f, 1.3f, WallThickness), blackMat, EchoSurfaceType.Nest, 1.22f);
+            CreateBox(walls.transform, "KeepArchCorbel_R", new Vector3(5.25f, 8.95f, -13f), new Vector3(1.5f, 1.3f, WallThickness), blackMat, EchoSurfaceType.Nest, 1.22f);
 
             // === North dividing wall (Z = 18) between Grand Hall / Side Wings & Throne / NW / NE ===
             // Openings: West Gallery Arch [-31, -23] (8m), Center Throne Arch [-7, 7] (14m), East Armory Arch [23, 31] (8m)

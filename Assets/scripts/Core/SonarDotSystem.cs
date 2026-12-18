@@ -392,6 +392,130 @@ namespace Yanki.Core
             }
         }
 
+        /// <summary>
+        /// Immediately renders the castle entrance gate (twin towers, grand archway, battlements,
+        /// side walls, and courtyard approach columns) as a crisp shimmering sonar dot cloud.
+        /// Used on the main menu so the castle entrance is unmistakably visible from frame 1.
+        /// </summary>
+        public void EmitCastleEntranceCloud(float gateZ = -13f, float life = 3.2f)
+        {
+            float now = Time.time;
+            float faceZ = gateZ - 0.88f;
+
+            // Twin flanking cylindrical gate towers at x = ±7.8, radius 1.78, height 0..16
+            float[] towerXs = { -7.8f, 7.8f };
+            for (int ti = 0; ti < towerXs.Length; ti++)
+            {
+                float cx = towerXs[ti];
+                for (int i = 0; i < 360; i++)
+                {
+                    // Front arc facing the camera (-160°..-20°)
+                    float ang = Mathf.Lerp(-168f, -12f, Random.value) * Mathf.Deg2Rad;
+                    float y = Random.Range(0.15f, 14.2f);
+                    Vector3 p = new Vector3(cx + Mathf.Cos(ang) * 1.82f, y, gateZ + Mathf.Sin(ang) * 1.82f);
+                    float d01 = Mathf.Clamp01((y / 16f) * 0.65f + 0.12f);
+                    SpawnCustomDot(p, EvaluateDepthColor(d01, EchoSurfaceType.Environment, false), baseDotSize * Random.Range(1.05f, 1.55f), life * Random.Range(0.85f, 1.1f), 1.35f, now);
+                }
+
+                // Bright vertical rim edges & horizontal stone rings on each tower
+                for (float y = 0.4f; y <= 13.8f; y += 2.2f)
+                {
+                    for (int s = 0; s <= 18; s++)
+                    {
+                        float ang = Mathf.Lerp(-165f, -15f, s / 18f) * Mathf.Deg2Rad;
+                        Vector3 p = new Vector3(cx + Mathf.Cos(ang) * 1.84f, y, gateZ + Mathf.Sin(ang) * 1.84f);
+                        SpawnCustomDot(p, BlueNear, baseDotSize * 1.25f, life, 1.5f, now);
+                    }
+                }
+            }
+
+            // Grand archway lintel, curved inner arch & battlements (x in [-6, 6])
+            for (int s = 0; s <= 54; s++)
+            {
+                float u = s / 54f;
+                float x = Mathf.Lerp(-6.0f, 6.0f, u);
+                // Arch curve: vertical jambs up to y = 6.2, gentle arch peaking at y = 9.6
+                float archY = 6.2f + Mathf.Sqrt(Mathf.Max(0f, 1f - Mathf.Pow((u - 0.5f) * 2f, 2f))) * 3.4f;
+                SpawnCustomDot(new Vector3(x, archY, faceZ), BlueNear, baseDotSize * 1.55f, life, 1.75f, now);
+                // Second slightly recessed row for 3D doorway depth
+                SpawnCustomDot(new Vector3(x, archY, gateZ + 0.25f), BlueMid, baseDotSize * 1.3f, life, 1.25f, now);
+
+                // Stone wall fill dots above the arch up to y = 12.2
+                for (int r = 0; r < 5; r++)
+                {
+                    float fy = Random.Range(archY + 0.15f, 12.0f);
+                    SpawnCustomDot(new Vector3(x + Random.Range(-0.12f, 0.12f), fy, faceZ), EvaluateDepthColor(0.28f + fy * 0.02f, EchoSurfaceType.Environment, false), baseDotSize * 1.1f, life * Random.Range(0.85f, 1.1f), 1.15f, now);
+                }
+            }
+
+            // Vertical doorway jambs (left & right edges at x = ±6.0, y = 0..6.6)
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float jx = side * 6.0f;
+                for (float y = 0.2f; y <= 6.6f; y += 0.28f)
+                {
+                    SpawnCustomDot(new Vector3(jx, y, faceZ), BlueNear, baseDotSize * 1.45f, life, 1.65f, now);
+                    SpawnCustomDot(new Vector3(jx, y, gateZ + 0.5f), BlueMid, baseDotSize * 1.15f, life, 1.1f, now);
+                }
+            }
+
+            // Battlement merlons across top of gate (x = -5, -3, -1, 1, 3, 5; y = 10.6..12.4)
+            for (int mx = -5; mx <= 5; mx += 2)
+            {
+                for (int i = 0; i < 28; i++)
+                {
+                    float px = mx + Random.Range(-0.55f, 0.55f);
+                    float py = Random.Range(10.55f, 12.35f);
+                    SpawnCustomDot(new Vector3(px, py, gateZ - 1.32f), BlueNear, baseDotSize * 1.25f, life, 1.55f, now);
+                }
+            }
+
+            // Flanking keep wall dots fading outward (x in [-22, -9.6] and [9.6, 22])
+            for (int i = 0; i < 320; i++)
+            {
+                bool west = (i & 1) == 0;
+                float x = west ? Random.Range(-21.2f, -9.6f) : Random.Range(9.6f, 21.2f);
+                float y = Random.Range(0.2f, 12.4f);
+                float d01 = Mathf.Clamp01(Mathf.Abs(x) / 26f);
+                SpawnCustomDot(new Vector3(x, y, faceZ), EvaluateDepthColor(d01, EchoSurfaceType.Environment, false), baseDotSize * Random.Range(0.9f, 1.45f), life * Random.Range(0.8f, 1.1f), 1.05f, now);
+            }
+
+            // Leading floor dots guiding the eye from courtyard into the dark open doorway
+            for (int i = 0; i < 220; i++)
+            {
+                float z = Random.Range(-32.5f, gateZ + 3.5f);
+                float halfW = Mathf.Lerp(9.5f, 5.2f, Mathf.InverseLerp(-32.5f, gateZ + 3.5f, z));
+                float x = Random.Range(-halfW, halfW);
+                float d01 = Mathf.Clamp01(Mathf.InverseLerp(-34f, gateZ + 4f, z) * 0.72f);
+                SpawnCustomDot(new Vector3(x, 0.06f, z), EvaluateDepthColor(d01, EchoSurfaceType.Environment, false), baseDotSize * Random.Range(0.75f, 1.15f), life * Random.Range(0.75f, 1.05f), 0.9f, now);
+            }
+
+            // Subtle distant royal glow inside the doorway to invite curiosity (soft gold specks far back)
+            for (int i = 0; i < 42; i++)
+            {
+                Vector3 p = new Vector3(Random.Range(-4.0f, 4.0f), Random.Range(0.8f, 6.2f), Random.Range(gateZ + 4f, gateZ + 18f));
+                float d01 = Mathf.InverseLerp(gateZ + 4f, gateZ + 18f, p.z);
+                SpawnCustomDot(p, EvaluateDepthColor(0.55f + d01 * 0.4f, EchoSurfaceType.Environment, false), baseDotSize * 1.15f, life, 0.72f, now);
+            }
+
+            // Courtyard framing columns at x = ±12.5, z = -32 and -21
+            float[] colXs = { -12.5f, 12.5f };
+            float[] colZs = { -32f, -21f };
+            for (int xi = 0; xi < colXs.Length; xi++)
+            {
+                for (int zi = 0; zi < colZs.Length; zi++)
+                {
+                    for (int i = 0; i < 75; i++)
+                    {
+                        float ang = Random.Range(0f, Mathf.PI * 2f);
+                        float y = Random.Range(0.2f, 11.5f);
+                        Vector3 p = new Vector3(colXs[xi] + Mathf.Cos(ang) * 1.18f, y, colZs[zi] + Mathf.Sin(ang) * 1.18f);
+                        SpawnCustomDot(p, EvaluateDepthColor(zi == 0 ? 0.14f : 0.34f, EchoSurfaceType.Environment, false), baseDotSize * 1.1f, life * Random.Range(0.85f, 1.05f), 1.0f, now);
+                    }
+                }
+            }
+        }
+
         private bool QueueHit(RaycastHit hit, float now, float waveSpeed, float baseLife, float brightnessScale, bool isRedDot)
         {
             float dist = hit.distance;
