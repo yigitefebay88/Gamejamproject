@@ -62,8 +62,8 @@ namespace Yanki.Levels.DarkNestLevel
             BuildEscapeSubmarine(o);
 
             PlayerSpawnPosition = o + new Vector3(0f, 1.45f, -37.5f);
-            PlayerSpawnYaw = 0f; // Looking north (+Z) over the parkour toward the open sea; turn around to see the castle!
-            ParkourEndZ = o.z + 8.0f;
+            PlayerSpawnYaw = 0f; // Looking north (+Z) over the dive pit toward the open sea; turn around to see the castle!
+            ParkourEndZ = o.z - 29.5f;
             SubmarinePosition = o + new Vector3(0f, -6.2f, 123.5f);
             DiveZoneCenter = o + new Vector3(0f, 0f, ParkourEndZ - o.z + 1.5f);
             DiveZoneRadius = 7.5f;
@@ -316,7 +316,7 @@ namespace Yanki.Levels.DarkNestLevel
         }
 
         /// <summary>
-        /// Short, engaging parkour path starting from the castle cliff dock and ending at a broken plunge edge.
+        /// Clean castle cliff dock ending directly at a jump-off dive pit over the ocean.
         /// </summary>
         private void BuildEntranceParkour(Vector3 o)
         {
@@ -330,19 +330,11 @@ namespace Yanki.Levels.DarkNestLevel
             BuildDockLantern(parkour.transform, "Lantern_L", o + new Vector3(-2.6f, 1.25f, -40.5f));
             BuildDockLantern(parkour.transform, "Lantern_R", o + new Vector3(2.6f, 1.25f, -40.5f));
 
-            // Stepping parkour sequence (comfortable jump gaps of ~2.2m to 2.9m)
-            BuildWoodenDeck(parkour.transform, "Parkour_Plank1", o + new Vector3(-1.4f, 1.35f, -29.0f), 3.4f, 3.6f, -8f, true);
-            CreateJaggedRock(parkour.transform, "Parkour_Rock1", o + new Vector3(1.6f, 0.85f, -23.4f), new Vector3(4.6f, 2.2f, 4.4f), 111, _rockMat);
-            BuildWoodenDeck(parkour.transform, "Parkour_Plank2", o + new Vector3(-1.2f, 1.55f, -17.6f), 3.2f, 3.8f, 10f, true);
-            CreateJaggedRock(parkour.transform, "Parkour_Rock2", o + new Vector3(1.4f, 1.05f, -11.6f), new Vector3(4.8f, 2.4f, 4.2f), 127, _rockMat);
-            BuildWoodenDeck(parkour.transform, "Parkour_Plank3", o + new Vector3(-1.3f, 1.45f, -5.4f), 3.0f, 3.6f, -6f, true);
-            CreateJaggedRock(parkour.transform, "Parkour_Rock3", o + new Vector3(1.5f, 0.95f, 0.4f), new Vector3(4.4f, 2.3f, 4.0f), 149, _rockMat);
-
-            // Final inclined wooden jump-off plank heading straight out over the deep ocean drop-off!
-            var divePlank = BuildWoodenDeck(parkour.transform, "Parkour_DivePlank", o + new Vector3(0f, 1.95f, 6.4f), 3.6f, 4.8f, 0f, false);
-            divePlank.transform.rotation = Quaternion.Euler(-10f, 0f, 0f);
-            BuildDockLantern(parkour.transform, "DiveLantern_L", o + new Vector3(-1.55f, 2.15f, 8.2f));
-            BuildDockLantern(parkour.transform, "DiveLantern_R", o + new Vector3(1.55f, 2.15f, 8.2f));
+            // Direct inclined wooden dive plank heading straight into the blue dive pit
+            var divePlank = BuildWoodenDeck(parkour.transform, "Parkour_DivePlank", o + new Vector3(0f, 1.25f, -31.0f), 3.8f, 4.4f, 0f, false);
+            divePlank.transform.rotation = Quaternion.Euler(-8f, 0f, 0f);
+            BuildDockLantern(parkour.transform, "DiveLantern_L", o + new Vector3(-1.7f, 1.35f, -29.3f));
+            BuildDockLantern(parkour.transform, "DiveLantern_R", o + new Vector3(1.7f, 1.35f, -29.3f));
         }
 
         private void BuildDockLantern(Transform parent, string name, Vector3 basePos)

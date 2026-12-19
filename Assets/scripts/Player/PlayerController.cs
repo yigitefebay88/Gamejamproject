@@ -31,12 +31,17 @@ namespace Yanki.Player
         [Header("Underwater Swimming")]
         public float swimSpeed = 6.8f;
         public float swimSprintSpeed = 10.6f;
+        public float swimExhaustedSpeed = 4.4f;
+        public float swimStaminaDrainSeconds = 5.0f;
+        public float swimStaminaRefillSeconds = 4.0f;
         public float swimVerticalSpeed = 5.4f;
         public float swimMinY = -11.2f;
         public float swimMaxY = -3.4f;
 
         public int Health { get; private set; }
         public bool SwimmingEnabled { get; set; }
+        public float SwimStamina01 { get; private set; } = 1f;
+        public bool IsSwimStaminaExhausted => _swimStaminaExhausted;
         public float ShoutReady01 => Mathf.Clamp01(1f - _shoutTimer / Mathf.Max(0.01f, shoutCooldown));
         public float BurstReady01 => Mathf.Clamp01(1f - _burstTimer / Mathf.Max(0.01f, burstCooldown));
         public float SprayCharge01 => _spray != null ? _spray.Charge01 : 1f;
@@ -65,6 +70,7 @@ namespace Yanki.Player
         private OwlEnemy _owl;
 
         private bool _controlEnabled;
+        private bool _swimStaminaExhausted;
         private float _yaw;
         private float _pitch;
         private float _verticalVel;
@@ -360,7 +366,20 @@ namespace Yanki.Player
             Vector3 wishDir = _cam.transform.forward * input.y + _cam.transform.right * input.x + Vector3.up * vertInput;
             if (wishDir.sqrMagnitude > 1f) wishDir.Normalize();
 
-            float speed = sprint ? swimSprintSpeed : swimSpeed;
+            bool isMoving = wishDir.sqrMagnitude > 0.01f;
+            bool canSprint = sprint && isMoving && !_swimStaminaExhausted && SwimStamina01 > 0f;
+            if (canSprint)
+            {
+                SwimStamina01 = Mathf.Max(0f, SwimStamina01 - dt / Mathf.Max(0.01f, swimStaminaDrainSeconds));
+                if (SwimStamina01 <= 0f) _swimStaminaExhausted = true;
+            }
+            else
+            {
+                SwimStamina01 = Mathf.Min(1f, SwimStamina01 + dt / Mathf.Max(0.01f, swimStaminaRefillSeconds));
+                if (SwimStamina01 >= 1f) _swimStaminaExhausted = false;
+            }
+
+            float speed = canSprint ? swimSprintSpeed : (_swimStaminaExhausted ? swimExhaustedSpeed : swimSpeed);
             Vector3 vel = wishDir * speed + _knockbackVel;
             _knockbackVel = Vector3.Lerp(_knockbackVel, Vector3.zero, 1f - Mathf.Exp(-6.0f * dt));
 
@@ -378,8 +397,8 @@ namespace Yanki.Player
             }
 
             // Gentle underwater float sway
-            float swimMag = Mathf.Clamp01(wishDir.magnitude * (sprint ? 1.2f : 1f));
-            _bobPhase += dt * (sprint ? 4.8f : 2.6f);
+            float swimMag = Mathf.Clamp01(wishDir.magnitude * (canSprint ? 1.2f : 1f));
+            _bobPhase += dt * (canSprint ? 4.8f : 2.6f);
             float swayY = Mathf.Sin(_bobPhase) * 0.07f;
             _cam.transform.localPosition = new Vector3(0f, eyeHeight * 0.72f + swayY, 0f);
 

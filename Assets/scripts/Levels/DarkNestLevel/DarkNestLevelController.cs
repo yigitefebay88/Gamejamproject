@@ -67,6 +67,8 @@ namespace Yanki.Levels.DarkNestLevel
         private bool _forestOwlShadowTriggered;
         private float _forestOwlShadowTimer;
         private bool _practiceCornerEntered;
+        private bool _practiceUsedF;
+        private bool _practiceUsedQ;
         private float _practiceMarkerTimer;
         private readonly List<bool> _practiceTargetHit = new List<bool>();
         private float _practiceSprayCooldown;
@@ -425,6 +427,8 @@ namespace Yanki.Levels.DarkNestLevel
             _forestOwlShadowTriggered = false;
             _forestOwlShadowTimer = 0f;
             _practiceCornerEntered = false;
+            _practiceUsedF = false;
+            _practiceUsedQ = false;
             _practiceMarkerTimer = 0f;
             _practiceTargetHit.Clear();
             _practiceSprayCooldown = 0f;
@@ -619,7 +623,7 @@ namespace Yanki.Levels.DarkNestLevel
             _owl.SetActive(false);
             _player.SwimmingEnabled = false;
             _player.PlaceAt(_ocean.PlayerSpawnPosition, _ocean.PlayerSpawnYaw);
-            _player.EcholocationDotsEnabled = true;
+            _player.EcholocationDotsEnabled = false;
             _player.SprayEnabled = false;
             _player.SetSprayVisible(false);
             _player.SetControlEnabled(true);
@@ -1057,11 +1061,29 @@ namespace Yanki.Levels.DarkNestLevel
                 if (!_practiceCornerEntered)
                 {
                     _practiceCornerEntered = true;
+                    _practiceUsedF = false;
+                    _practiceUsedQ = false;
                     _practiceTargetHit.Clear();
                     _practiceSprayCooldown = 0f;
+                    _player.EcholocationDotsEnabled = true;
                     SetSprayAvailable(true);
                     _audio.PlayBeaconIgnite();
-                    _ui.ShowToast("ALIŞTIRMA KÖŞESİ — F: ileri yankı · Q: 360° geniş yankı · Sol Tık: sprey (hedeflere nişan al)", new Color(0.45f, 1.0f, 0.88f, 1f), 4.5f);
+                    _ui.ShowToast("EĞİTİM ALANI 1/3 — F tuşuna bas (ileri yönlü yankı gönder)", new Color(0.45f, 1.0f, 0.88f, 1f), 4.5f);
+                }
+
+                var kb = UnityEngine.InputSystem.Keyboard.current;
+                if (kb != null)
+                {
+                    if (!_practiceUsedF && kb.fKey.wasPressedThisFrame)
+                    {
+                        _practiceUsedF = true;
+                        _ui.ShowToast("EĞİTİM ALANI 2/3 — Q tuşuna bas (360° geniş yankı gönder)", new Color(0.45f, 1.0f, 0.88f, 1f), 4.0f);
+                    }
+                    else if (_practiceUsedF && !_practiceUsedQ && kb.qKey.wasPressedThisFrame)
+                    {
+                        _practiceUsedQ = true;
+                        _ui.ShowToast("EĞİTİM ALANI 3/3 — Sol tık ile 3 hedefe sprey sık!", new Color(0.45f, 1.0f, 0.88f, 1f), 4.0f);
+                    }
                 }
 
                 _practiceMarkerTimer -= Time.deltaTime;
@@ -1078,8 +1100,11 @@ namespace Yanki.Levels.DarkNestLevel
             else if (_practiceCornerEntered)
             {
                 _practiceCornerEntered = false;
+                _practiceUsedF = false;
+                _practiceUsedQ = false;
                 _practiceTargetHit.Clear();
                 _practiceSprayCooldown = 0f;
+                _player.EcholocationDotsEnabled = false;
                 if (!_duelActive) SetSprayAvailable(false);
             }
 
@@ -1101,7 +1126,7 @@ namespace Yanki.Levels.DarkNestLevel
             }
 
             _ui.UpdateHud(
-                _duelActive ? DuelMissionText() : "",
+                _duelActive ? DuelMissionText() : (_practiceCornerEntered ? PracticeMissionText() : ""),
                 0,
                 requiredTreasures,
                 _map.Treasures.Count,
@@ -1194,8 +1219,10 @@ namespace Yanki.Levels.DarkNestLevel
             {
                 _duelActive = true;
                 _owl.ReconfigureArena(_forest.DuelOwlHome, new List<Vector3>(_forest.DuelOwlWaypoints), _forest.DuelArenaBounds);
+                _owl.respawnDuration = 3.5f;
+                _owl.ResetOwl();
                 _owl.SetActive(true);
-                _sprayTutorialStep = _player.HasSprayed ? 2 : 1;
+                _sprayTutorialStep = 1;
                 _sprayTutorialRepelled = false;
                 _sprayTutorialTimer = 0f;
                 SetSprayAvailable(true);
@@ -1208,8 +1235,10 @@ namespace Yanki.Levels.DarkNestLevel
                 _duelActive = false;
                 _sprayTutorialStep = 0;
                 _sprayTutorialRepelled = false;
+                _owl.respawnDuration = 12.0f;
                 _owl.SetActive(false);
                 _owl.ReconfigureArena(_map.OwlHomePosition, _map.OwlPatrolWaypoints, _map.CastleInteriorBounds);
+                _owl.ResetOwl();
                 if (!_practiceCornerEntered) SetSprayAvailable(false);
                 _ui.ShowToast("Düellodan ayrıldın. Alıştırma köşesi batıda.", new Color(0.45f, 1.0f, 0.88f, 1f), 2.4f);
             }
@@ -1221,9 +1250,10 @@ namespace Yanki.Levels.DarkNestLevel
 
         private void UpdateSprayTutorial()
         {
-            if (_sprayTutorialStep == 1 && _player.HasSprayed)
+            if (_sprayTutorialStep == 1 && _player.IsSpraying)
             {
                 _sprayTutorialStep = 2;
+                _sprayTutorialRepelled = false;
                 _sprayTutorialTimer = 0f;
                 _ui.ShowToast("SPREY EĞİTİMİ 2/3 — Baykuşa doğru bak ve sol tıkı basılı tut. Menzil 6 m, koni 31°; baykuş yaklaşınca sık.", new Color(0.45f, 1.0f, 0.88f, 1f), 5.0f);
                 return;
@@ -1234,7 +1264,7 @@ namespace Yanki.Levels.DarkNestLevel
                 _sprayTutorialStep = 3;
                 _sprayTutorialRepelled = false;
                 _audio.PlayExitUnlocked();
-                _ui.ShowToast("SPREY EĞİTİMİ 3/3 — İsabet! Baykuş 12 sn sonra rastgele bir yerde doğar. Şarj sağ alttaki çubuktan dolar.", new Color(0.45f, 1.0f, 0.88f, 1f), 5.5f);
+                _ui.ShowToast("SPREY EĞİTİMİ 3/3 — İsabet! Baykuş arenada 3.5 sn sonra doğar (şatoda 12 sn). Şarj sağ alttaki çubuktan dolar.", new Color(0.45f, 1.0f, 0.88f, 1f), 5.5f);
                 return;
             }
 
@@ -1247,6 +1277,22 @@ namespace Yanki.Levels.DarkNestLevel
                     _ui.ShowToast("Sprey şarjı bitti — tıkı bırak, çubuk dolunca tekrar bas.", new Color(1.0f, 0.78f, 0.32f, 1f), 2.8f);
                 }
             }
+        }
+
+        private string PracticeMissionText()
+        {
+            int total = _forest.PracticeTargetPositions.Count;
+            int done = 0;
+            for (int i = 0; i < _practiceTargetHit.Count; i++)
+                if (_practiceTargetHit[i]) done++;
+
+            if (!_practiceUsedF)
+                return "EĞİTİM ALANI 1/3: F tuşuna bas (ileri yankı)";
+            if (!_practiceUsedQ)
+                return "EĞİTİM ALANI 2/3: Q tuşuna bas (360° geniş yankı)";
+            if (done < total)
+                return $"EĞİTİM ALANI 3/3: Sol tık ile hedeflere sprey sık ({done}/{total})";
+            return "EĞİTİM TAMAMLANDI! Doğudaki baykuş düellosunu dene veya kuyuya ilerle";
         }
 
         private string DuelMissionText()
@@ -1583,6 +1629,7 @@ namespace Yanki.Levels.DarkNestLevel
                 _player.HasMoved
             );
             _ui.SetUnderwaterHudMode(whaleDist, distToSub);
+            _ui.SetSwimStamina(true, _player.SwimStamina01, _player.IsSwimStaminaExhausted);
             UpdateThreatIndicator(_whale != null ? _whale.transform : null, "BALİNA");
         }
 
@@ -1605,6 +1652,7 @@ namespace Yanki.Levels.DarkNestLevel
             ApplyUnderwaterAtmosphere();
             _sonar.ClearAllDots();
             _player.SwimmingEnabled = true;
+            _player.EcholocationDotsEnabled = true;
             Vector3 entry = _ocean.ComputeUnderwaterEntry(_diveDropPosition);
             _player.PlaceAt(entry, 0f, false);
             _player.SetSprayVisible(false);

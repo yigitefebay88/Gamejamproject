@@ -58,6 +58,9 @@ namespace Yanki.Levels.DarkNestLevel
         private Text _muteText;
         private Text _sprayLabelText;
         private GameObject _sprayBarBg;
+        private Text _staminaLabelText;
+        private GameObject _staminaBarBg;
+        private Image _staminaBarFill;
         private Text _hintText;
         private Text _endTitleText;
         private Text _endStatsText;
@@ -464,6 +467,13 @@ namespace Yanki.Levels.DarkNestLevel
             _healthText = CreateText(_hudPanel.transform, "HealthText", "CAN: ♥♥♥", 22, FontStyle.Bold, new Color(1.0f, 0.42f, 0.42f, 0.95f), TextAnchor.UpperLeft);
             SetRect(_healthText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(300, 32), new Vector2(36, -98));
 
+            _staminaLabelText = CreateText(_hudPanel.transform, "StaminaLabel", "STAMİNA", 15, FontStyle.Bold, IceBlue, TextAnchor.UpperLeft);
+            SetRect(_staminaLabelText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(180, 20), new Vector2(36, -134));
+            _staminaBarFill = CreateBar(_hudPanel.transform, "StaminaBar", new Vector2(0f, 1f), new Vector2(190, 10), new Vector2(131, -160), new Color(0.28f, 0.90f, 1.0f, 0.95f));
+            _staminaBarBg = _staminaBarFill.transform.parent.gameObject;
+            _staminaLabelText.gameObject.SetActive(false);
+            _staminaBarBg.SetActive(false);
+
             _distText = CreateText(_hudPanel.transform, "DistText", "DERİNLİK: --", 23, FontStyle.Bold, IceBlue, TextAnchor.UpperRight);
             SetRect(_distText.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(360, 36), new Vector2(-36, -28));
 
@@ -702,16 +712,37 @@ namespace Yanki.Levels.DarkNestLevel
         {
             if (_treasureText != null)
                 _treasureText.text = "HEDEF: PARKURDAN DENİZE ATLA";
+            if (_threatAlertText != null)
+                _threatAlertText.text = "BALİNA YAKLAŞIYOR!";
             if (_hintText != null)
                 _hintText.text = "WASD: Yürü   ·   Shift: Koş   ·   Space: Zıpla   ·   Arkana bak: Şato";
+            SetSwimStamina(false, 1f, false);
         }
 
         public void SetUnderwaterHudMode(float whaleDist, float subDist)
         {
             if (_treasureText != null)
                 _treasureText.text = $"BALİNA: {whaleDist:F0} m   ·   DENİZALTI: {subDist:F0} m";
+            if (_threatAlertText != null)
+                _threatAlertText.text = "BALİNA YAKLAŞIYOR!";
             if (_hintText != null)
                 _hintText.text = "WASD: Yüz   ·   Shift: Hızlı Yüz   ·   Space/E: Yukarı   ·   C/Ctrl: Aşağı";
+        }
+
+        public void SetSwimStamina(bool visible, float stamina01, bool exhausted)
+        {
+            if (_staminaLabelText != null) _staminaLabelText.gameObject.SetActive(visible);
+            if (_staminaBarBg != null) _staminaBarBg.SetActive(visible);
+            if (!visible || _staminaBarFill == null) return;
+
+            float clamped = Mathf.Clamp01(stamina01);
+            var rt = _staminaBarFill.rectTransform;
+            rt.anchorMax = new Vector2(clamped, 1f);
+            _staminaBarFill.color = exhausted
+                ? ThreatRed
+                : (clamped < 0.30f ? GoldColor : new Color(0.28f, 0.90f, 1.0f, 0.95f));
+            if (_staminaLabelText != null)
+                _staminaLabelText.text = exhausted ? "STAMİNA (TÜKENDİ)" : "STAMİNA";
         }
 
         public void SetBlackFade(float alpha)
@@ -786,6 +817,8 @@ namespace Yanki.Levels.DarkNestLevel
             if (_sprayLabelText != null) _sprayLabelText.gameObject.SetActive(showCastle);
             if (_sprayBarBg != null) _sprayBarBg.SetActive(showCastle);
             if (_threatIndicatorGroup != null && !showCastle) _threatIndicatorGroup.SetActive(false);
+            if (_threatAlertText != null) _threatAlertText.text = "BAYKUŞ YAKLAŞIYOR!";
+            SetSwimStamina(false, 1f, false);
             if (_hintText != null)
             {
                 _hintText.text = isForest
