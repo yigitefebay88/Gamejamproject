@@ -1265,6 +1265,7 @@ namespace Yanki.Levels.DarkNestLevel
             _duelDefeats++;
             Vector3 respawn = _forest.DuelArenaCenter + new Vector3(0f, 0.08f, -5.2f);
             _player.PlaceAt(respawn, 0f, false);
+            _player.RestoreHealth();
             _player.SetControlEnabled(true);
             _owl.ReconfigureArena(_forest.DuelOwlHome, new List<Vector3>(_forest.DuelOwlWaypoints), _forest.DuelArenaBounds);
             _audio.PlayDamage();

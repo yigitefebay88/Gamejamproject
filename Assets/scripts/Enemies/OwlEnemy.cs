@@ -109,6 +109,11 @@ namespace Yanki.Enemies
                 ProximityToPlayer01 = 0f;
                 SonarDotSystem.Instance?.SetOwlProximity(0f);
             }
+
+            // An inactive owl must not leave a frozen silhouette or a live hit collider behind:
+            // the castle keeps it hidden until the code gate opens, and a visible but inert owl
+            // reads as a bug because the spray does nothing and sonar still paints it red.
+            SetPresenceVisible(active && State != OwlState.Respawning);
         }
 
         public void ResetOwl()

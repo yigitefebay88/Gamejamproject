@@ -140,6 +140,18 @@ namespace Yanki.Player
             }
         }
 
+        /// <summary>
+        /// Refills health without touching the run stats. Used by the duel arena respawn,
+        /// which must not end the run but also must not leave the player at zero health:
+        /// TakeDamageFromOwl refuses to damage a player at zero, so a respawn without this
+        /// would make the player permanently invulnerable.
+        /// </summary>
+        public void RestoreHealth()
+        {
+            Health = maxHealth;
+            _invulnTimer = 1.6f;
+        }
+
         public void SetSprayVisible(bool visible)
         {
             _rig?.SetSprayVisible(visible);
