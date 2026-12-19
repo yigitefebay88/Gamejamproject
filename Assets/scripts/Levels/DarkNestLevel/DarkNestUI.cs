@@ -253,7 +253,7 @@ namespace Yanki.Levels.DarkNestLevel
 
         private void BuildSettingsPanel(Transform root, DarkNestLevelController controller)
         {
-            _settingsPanel = CreateCardPanel(root, "SettingsPanel", new Vector2(680, 460));
+            _settingsPanel = CreateCardPanel(root, "SettingsPanel", new Vector2(680, 500));
             _settingsPanel.SetActive(false);
 
             var header = CreateText(_settingsPanel.transform, "Header", "AYARLAR", 38, FontStyle.Bold, IceBlue, TextAnchor.MiddleCenter);
@@ -261,26 +261,26 @@ namespace Yanki.Levels.DarkNestLevel
 
             var divider = CreatePanel(_settingsPanel.transform, "Divider", new Color(0.35f, 0.86f, 1.0f, 0.45f));
             divider.GetComponent<Image>().raycastTarget = false;
-            SetRect(divider.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(540, 2), new Vector2(0, -86));
+            SetRect(divider.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(540, 2), new Vector2(0, -112));
 
             // Sound toggle row
             var audioLbl = CreateText(_settingsPanel.transform, "AudioLbl", "SES", 20, FontStyle.Bold, IceBlue, TextAnchor.MiddleLeft);
-            SetRect(audioLbl.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(220, 42), new Vector2(68, -142));
+            SetRect(audioLbl.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(220, 46), new Vector2(68, -150));
 
             var muteBtn = CreateButton(_settingsPanel.transform, "MuteToggleBtn", "AÇIK", new Vector2(200, 46));
-            SetRect(muteBtn.GetComponent<RectTransform>(), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(200, 46), new Vector2(-68, -142));
+            SetRect(muteBtn.GetComponent<RectTransform>(), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(200, 46), new Vector2(-68, -150));
             _menuMuteBtnText = muteBtn.GetComponentInChildren<Text>();
             muteBtn.onClick.AddListener(controller.ToggleMute);
 
             // Mouse sensitivity slider row
             var sensLbl = CreateText(_settingsPanel.transform, "SensLbl", "FARE HASSASİYETİ", 20, FontStyle.Bold, IceBlue, TextAnchor.MiddleLeft);
-            SetRect(sensLbl.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(260, 36), new Vector2(68, -214));
+            SetRect(sensLbl.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(260, 36), new Vector2(68, -222));
 
             _sensValueText = CreateText(_settingsPanel.transform, "SensVal", "0.16", 20, FontStyle.Bold, GoldColor, TextAnchor.MiddleRight);
-            SetRect(_sensValueText.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(100, 36), new Vector2(-68, -214));
+            SetRect(_sensValueText.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(100, 36), new Vector2(-68, -222));
 
             _sensSlider = CreateSlider(_settingsPanel.transform, "SensSlider", 0.06f, 0.40f, controller.MouseSensitivity, new Vector2(544, 24));
-            SetRect(_sensSlider.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(544, 28), new Vector2(0, -256));
+            SetRect(_sensSlider.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(544, 28), new Vector2(0, -264));
             _sensSlider.onValueChanged.AddListener(val =>
             {
                 controller.SetMouseSensitivity(val);
@@ -289,15 +289,15 @@ namespace Yanki.Levels.DarkNestLevel
 
             // Best time record row
             _settingsBestTimeText = CreateText(_settingsPanel.transform, "SettingsBest", "EN İYİ SÜRE: --:--", 19, FontStyle.Normal, GoldColor, TextAnchor.MiddleLeft);
-            SetRect(_settingsBestTimeText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(300, 42), new Vector2(68, -320));
+            SetRect(_settingsBestTimeText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(300, 42), new Vector2(68, -330));
 
             _resetRecordBtn = CreateButton(_settingsPanel.transform, "ResetBestBtn", "REKORU SIFIRLA", new Vector2(200, 42));
-            SetRect(_resetRecordBtn.GetComponent<RectTransform>(), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(200, 42), new Vector2(-68, -320));
+            SetRect(_resetRecordBtn.GetComponent<RectTransform>(), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(200, 42), new Vector2(-68, -330));
             _resetRecordBtn.GetComponentInChildren<Text>().fontSize = 16;
             _resetRecordBtn.onClick.AddListener(controller.ResetBestTime);
 
             var backBtn = CreateButton(_settingsPanel.transform, "BackBtn", "GERİ", new Vector2(220, 52));
-            SetRect(backBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(220, 52), new Vector2(0, 42));
+            SetRect(backBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(220, 52), new Vector2(0, 44));
             backBtn.onClick.AddListener(CloseMenuSubpanels);
         }
 
@@ -1030,8 +1030,8 @@ namespace Yanki.Levels.DarkNestLevel
             var fillAreaRt = fillAreaGo.AddComponent<RectTransform>();
             fillAreaRt.anchorMin = new Vector2(0f, 0.35f);
             fillAreaRt.anchorMax = new Vector2(1f, 0.65f);
-            fillAreaRt.offsetMin = new Vector2(4f, 0f);
-            fillAreaRt.offsetMax = new Vector2(-4f, 0f);
+            fillAreaRt.offsetMin = new Vector2(9f, 0f);
+            fillAreaRt.offsetMax = new Vector2(-9f, 0f);
 
             var fillGo = new GameObject("Fill");
             fillGo.transform.SetParent(fillAreaGo.transform, false);
@@ -1049,8 +1049,8 @@ namespace Yanki.Levels.DarkNestLevel
             var handleAreaRt = handleAreaGo.AddComponent<RectTransform>();
             handleAreaRt.anchorMin = Vector2.zero;
             handleAreaRt.anchorMax = Vector2.one;
-            handleAreaRt.offsetMin = new Vector2(10f, 0f);
-            handleAreaRt.offsetMax = new Vector2(-10f, 0f);
+            handleAreaRt.offsetMin = new Vector2(9f, 0f);
+            handleAreaRt.offsetMax = new Vector2(-9f, 0f);
 
             var handleGo = new GameObject("Handle");
             handleGo.transform.SetParent(handleAreaGo.transform, false);
