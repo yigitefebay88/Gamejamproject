@@ -828,10 +828,14 @@ namespace Yanki.Levels.DarkNestLevel
                 ? (isNewRecord ? $"\nEn İyi Süre: {FormatTime(bestTime)}  (YENİ REKOR!)" : $"\nEn İyi Süre: {FormatTime(bestTime)}")
                 : "";
 
+            // The ocean chapter has no treasures, so the line is omitted there instead of
+            // showing a stale castle count against a zero total.
+            string treasureLine = total > 0 ? $"Çalınan Hazine: {stolen} / {total}\n" : "";
+
             _endStatsText.text =
                 (victory ? "Orman → Çan Kulesi → Şato → Okyanus · Tüm bölümler tamamlandı!\n\n" : "") +
                 $"Toplam Süre: {FormatTime(elapsed)}\n" +
-                $"Çalınan Hazine: {stolen} / {total}\n" +
+                treasureLine +
                 $"Bağırma / Yankı Sayısı: {shouts}" +
                 recordLine;
         }

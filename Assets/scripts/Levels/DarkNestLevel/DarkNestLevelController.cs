@@ -551,6 +551,7 @@ namespace Yanki.Levels.DarkNestLevel
             _currentChapter = 4;
             UnlockChapter(4);
             _oceanUnderwater = false;
+            _stolenCount = 0;
             _ocean?.ResetOcean();
             ApplyOceanAtmosphere();
             _sonar.ClearAllDots();
