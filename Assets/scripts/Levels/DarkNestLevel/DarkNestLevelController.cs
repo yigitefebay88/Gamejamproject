@@ -54,11 +54,11 @@ namespace Yanki.Levels.DarkNestLevel
         private const string PrefMouseSens = "Yanki_MouseSens";
         private const string PrefMuted = "Yanki_Muted";
         private const string PrefBestTime = "Yanki_BestTime";
-        private const string PrefUnlockedChapter = "Yanki_UnlockedChapter";
+        private const string PrefUnlockedChapter = "Yanki_UnlockedChapter_v2";
 
         [Header("Test")]
-        [Tooltip("Test icin tum bolumleri acik tutar. Yayina cikmadan once kapat.")]
-        public bool unlockAllChapters = true;
+        [Tooltip("Test icin tum bolumleri acik tutar. Yayinda kapali kalmali: bolumler sirayla acilir.")]
+        public bool unlockAllChapters = false;
 
         private int _unlockedChapter = 1;
 
