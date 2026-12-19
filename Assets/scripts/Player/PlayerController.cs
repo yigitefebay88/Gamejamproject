@@ -51,6 +51,7 @@ namespace Yanki.Player
         public Transform CameraTransform => _cam != null ? _cam.transform : transform;
 
         public event Action<PulseReport> OnShoutEmitted;
+        public event Action<bool> OnFootstep;
         public event Action<PulseReport> OnWideBurstEmitted;
         public event Action<bool> OnSprayStateChanged;
         public event Action OnOwlRepelled;
@@ -273,6 +274,7 @@ namespace Yanki.Player
                     _stepTimer = sprint ? 0.34f : 0.50f;
                     if (EcholocationDotsEnabled)
                         SonarDotSystem.Instance?.EmitFootstepRipple(transform.position);
+                    OnFootstep?.Invoke(sprint);
                 }
             }
             else

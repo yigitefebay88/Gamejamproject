@@ -38,6 +38,7 @@ namespace Yanki.Levels.DarkNestLevel
         private AudioClip _chainBreakClip;
         private AudioClip _oceanSurfClip;
         private AudioClip _oceanSplashClip;
+        private AudioClip _grassStepClip;
         private AudioClip _ambienceClip;
         private AudioClip _tensionClip;
 
@@ -69,6 +70,7 @@ namespace Yanki.Levels.DarkNestLevel
             _chainBreakClip = BuildRockCrackClip("ChainBreak", 0.62f);
             _oceanSurfClip = BuildOceanSurfLoopClip("OceanSurf", 6.0f);
             _oceanSplashClip = BuildRockCrackClip("OceanSplash", 0.55f);
+            _grassStepClip = BuildGrassStepClip("GrassStep", 0.19f);
             _victoryChord = BuildChimeClip("VictoryChord", 1.9f, new[] { 261.63f, 329.63f, 392f, 523.25f, 659.25f });
             _ambienceClip = BuildAmbienceClip("DarkAmbience", 6.0f);
             _tensionClip = BuildTensionLoopClip("TensionLoop", 2.0f);
@@ -293,6 +295,14 @@ namespace Yanki.Levels.DarkNestLevel
             _sfxSource.panStereo = 0f;
             _sfxSource.pitch = 0.78f;
             _sfxSource.PlayOneShot(_oceanSplashClip, 0.88f);
+        }
+
+        public void PlayGrassStep(bool sprint)
+        {
+            if (IsMuted || _grassStepClip == null) return;
+            _sfxSource.panStereo = Random.Range(-0.18f, 0.18f);
+            _sfxSource.pitch = sprint ? Random.Range(1.06f, 1.16f) : Random.Range(0.92f, 1.04f);
+            _sfxSource.PlayOneShot(_grassStepClip, sprint ? 0.42f : 0.34f);
         }
 
         public void PlayBeaconIgnite()
@@ -587,6 +597,36 @@ namespace Yanki.Levels.DarkNestLevel
                 float freq = Mathf.Lerp(150f, 44f, t);
                 p += 2f * Mathf.PI * freq / SampleRate;
                 data[i] = Mathf.Sin(p) * Mathf.Pow(1f - t, 2.2f) * 0.72f;
+            }
+            var clip = AudioClip.Create(name, samples, 1, SampleRate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        /// <summary>
+        /// A short grass rustle: two cascaded low passes over noise for the leafy band,
+        /// plus a soft low thump so the step still has weight under the swish.
+        /// </summary>
+        private AudioClip BuildGrassStepClip(string name, float duration)
+        {
+            int samples = Mathf.CeilToInt(duration * SampleRate);
+            float[] data = new float[samples];
+            float lp = 0f;
+            float lp2 = 0f;
+            var rng = new System.Random(20261219);
+            for (int i = 0; i < samples; i++)
+            {
+                float t = i / (float)(samples - 1);
+                float noise = (float)(rng.NextDouble() * 2.0 - 1.0);
+                lp += (noise - lp) * 0.12f;
+                lp2 += (lp - lp2) * 0.12f;
+                float rustle = lp2;
+
+                float freq = Mathf.Lerp(120f, 62f, t);
+                float thump = Mathf.Sin(2f * Mathf.PI * freq * i / SampleRate);
+
+                float env = Mathf.Pow(1f - t, 2.6f) * Mathf.Min(1f, t * 26f);
+                data[i] = (rustle * 0.85f + thump * 0.22f) * env * 0.62f;
             }
             var clip = AudioClip.Create(name, samples, 1, SampleRate, false);
             clip.SetData(data, 0);

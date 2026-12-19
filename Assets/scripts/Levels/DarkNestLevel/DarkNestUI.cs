@@ -758,6 +758,16 @@ namespace Yanki.Levels.DarkNestLevel
             }
         }
 
+        public void SetSprayHudVisible(bool visible)
+        {
+            if (_sprayLabelText != null) _sprayLabelText.gameObject.SetActive(visible);
+            if (_sprayBarBg != null) _sprayBarBg.SetActive(visible);
+            if (_hintText != null && visible)
+            {
+                _hintText.text = "WASD: Yürü   ·   Shift: Koş   ·   Space: Zıpla   ·   Sol Tık: Sprey   ·   Esc: Duraklat";
+            }
+        }
+
         public void SetChapterHudMode(bool isForest)
         {
             bool showCastle = !isForest;

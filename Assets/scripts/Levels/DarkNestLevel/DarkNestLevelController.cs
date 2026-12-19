@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
@@ -61,6 +62,15 @@ namespace Yanki.Levels.DarkNestLevel
         private float _forestBeaconTimer;
         private bool _forestOwlShadowTriggered;
         private float _forestOwlShadowTimer;
+        private bool _practiceCornerEntered;
+        private float _practiceMarkerTimer;
+        private readonly List<bool> _practiceTargetHit = new List<bool>();
+        private float _practiceSprayCooldown;
+        private bool _duelActive;
+        private int _duelDefeats;
+        private int _sprayTutorialStep;
+        private bool _sprayTutorialRepelled;
+        private float _sprayTutorialTimer;
         private int _brokenSealsCount;
         private float _towerBellTimer;
         private bool _oceanUnderwater;
@@ -212,6 +222,12 @@ namespace Yanki.Levels.DarkNestLevel
             _player.SetSprayVisible(false);
 
             _player.OnShoutEmitted += r => _audio.PlayHumanShout(r);
+            _player.OnFootstep += sprint =>
+            {
+                if (_currentChapter == 1 && State == LevelState.Playing)
+                    _audio.PlayGrassStep(sprint);
+            };
+            _player.OnOwlRepelled += () => _sprayTutorialRepelled = true;
             _player.OnWideBurstEmitted += r => _audio.PlayWideShout(r);
             _player.OnSprayStateChanged += spraying => _audio.SetSpraying(spraying);
             _player.OnDamaged += _ =>
@@ -402,6 +418,15 @@ namespace Yanki.Levels.DarkNestLevel
             _forestBeaconTimer = 0.6f;
             _forestOwlShadowTriggered = false;
             _forestOwlShadowTimer = 0f;
+            _practiceCornerEntered = false;
+            _practiceMarkerTimer = 0f;
+            _practiceTargetHit.Clear();
+            _practiceSprayCooldown = 0f;
+            _duelActive = false;
+            _duelDefeats = 0;
+            _sprayTutorialStep = 0;
+            _sprayTutorialRepelled = false;
+            _sprayTutorialTimer = 0f;
 
             _stolenCount = 0;
             _exitUnlocked = false;
@@ -410,17 +435,19 @@ namespace Yanki.Levels.DarkNestLevel
             _elapsed = 0f;
             _isNewRecord = false;
 
+            _owl.ReconfigureArena(_map.OwlHomePosition, _map.OwlPatrolWaypoints, _map.CastleInteriorBounds);
             _owl.ResetOwl();
             _owl.SetActive(false);
             _player.PlaceAt(_forest.PlayerSpawnPosition, _forest.PlayerSpawnYaw);
             _player.EcholocationDotsEnabled = false;
-            _player.SprayEnabled = false;
-            _player.SetSprayVisible(false);
+            _player.SprayEnabled = true;
+            _player.SetSprayVisible(true);
             _player.SetControlEnabled(true);
 
             State = LevelState.Playing;
             _ui.SetBlackFade(0f);
             _ui.SetChapterHudMode(true);
+            _ui.SetSprayHudVisible(true);
             _ui.SetState(State);
         }
 
@@ -833,6 +860,12 @@ namespace Yanki.Levels.DarkNestLevel
 
         private void HandleDefeat()
         {
+            if (_duelActive && _currentChapter == 1)
+            {
+                RespawnInDuelArena();
+                return;
+            }
+
             SetTimeScaleRunning();
             bool fromWhale = _currentChapter == 4 && _oceanUnderwater;
             State = LevelState.Defeat;
@@ -986,11 +1019,36 @@ namespace Yanki.Levels.DarkNestLevel
                 _forestBeaconTimer = 2.75f;
                 _sonar.EmitPassiveMarker(_forest.BeaconPosition, EchoSurfaceType.Treasure, 18, 2.2f, 2.0f);
                 _sonar.EmitPassiveMarker(_forest.BeaconPosition + Vector3.up * 0.6f, EchoSurfaceType.ExitGate, 14, 2.6f, 2.0f);
+                _sonar.EmitPassiveMarker(_forest.PracticeCornerCenter + Vector3.up * 1.2f, EchoSurfaceType.ExitGate, 10, 1.6f, 1.1f);
             }
 
-            float relZ = _player.transform.position.z - DarkForestMapBuilder.ForestOrigin.z;
-            if (!_forestOwlShadowTriggered && relZ >= -6f)
+            Vector3 flatPlayerPos = new Vector3(_player.transform.position.x, 0f, _player.transform.position.z);
+            Vector3 flatPractice = new Vector3(_forest.PracticeCornerCenter.x, 0f, _forest.PracticeCornerCenter.z);
+            if (Vector3.Distance(flatPlayerPos, flatPractice) <= _forest.PracticeCornerRadius)
             {
+                if (!_practiceCornerEntered)
+                {
+                    _practiceCornerEntered = true;
+                    _audio.PlayBeaconIgnite();
+                    _ui.ShowToast("ALIŞTIRMA KÖŞESİ — F: ileri yankı · Q: 360° geniş yankı · Sol Tık: sprey (hedeflere nişan al)", new Color(0.45f, 1.0f, 0.88f, 1f), 4.5f);
+                }
+
+                _practiceMarkerTimer -= Time.deltaTime;
+                if (_practiceMarkerTimer <= 0f)
+                {
+                    _practiceMarkerTimer = 1.6f;
+                    var targets = _forest.PracticeTargetPositions;
+                    for (int i = 0; i < targets.Count; i++)
+                        _sonar.EmitPassiveMarker(targets[i], EchoSurfaceType.Treasure, 8, 1.1f, 0.9f);
+                }
+
+                UpdatePracticeSpray();
+            }
+
+            UpdateDuelArena(flatPlayerPos);
+
+            float relZ = _player.transform.position.z - DarkForestMapBuilder.ForestOrigin.z;
+            if (!_forestOwlShadowTriggered && relZ >= -6f)            {
                 _forestOwlShadowTriggered = true;
                 _forestOwlShadowTimer = 2.4f;
                 _audio.PlayDistantOwlHoot();
@@ -1005,7 +1063,7 @@ namespace Yanki.Levels.DarkNestLevel
             }
 
             _ui.UpdateHud(
-                "",
+                _duelActive ? DuelMissionText() : "",
                 0,
                 requiredTreasures,
                 _map.Treasures.Count,
@@ -1031,6 +1089,146 @@ namespace Yanki.Levels.DarkNestLevel
             {
                 _transitionRoutine = StartCoroutine(FallToCastleRoutine());
             }
+        }
+
+        private void UpdatePracticeSpray()
+        {
+            if (!_player.IsSpraying) return;
+
+            _practiceSprayCooldown -= Time.deltaTime;
+            if (_practiceSprayCooldown > 0f) return;
+
+            var targets = _forest.PracticeTargetPositions;
+            if (targets.Count == 0) return;
+
+            while (_practiceTargetHit.Count < targets.Count) _practiceTargetHit.Add(false);
+
+            Vector3 eye = _mainCam.transform.position;
+            Vector3 fwd = _mainCam.transform.forward;
+
+            // The corner is a range, not a duel: reach covers the farthest target plus a margin
+            // so every stand can be hit from the middle of the clearing, not just the nearest.
+            float reach = 0f;
+            for (int i = 0; i < targets.Count; i++)
+                reach = Mathf.Max(reach, Vector3.Distance(eye, targets[i]));
+            reach += 1.5f;
+
+            int hitThisTick = -1;
+            for (int i = 0; i < targets.Count; i++)
+            {
+                if (_practiceTargetHit[i]) continue;
+
+                Vector3 to = targets[i] - eye;
+                if (to.magnitude > reach) continue;
+                if (Vector3.Angle(fwd, to) > 39f) continue;
+
+                _practiceTargetHit[i] = true;
+                hitThisTick = i;
+                _sonar.EmitRepelBurst(targets[i]);
+                break;
+            }
+
+            if (hitThisTick < 0) return;
+
+            _practiceSprayCooldown = 0.45f;
+            _audio.PlayTreasureCollect();
+
+            int done = 0;
+            for (int i = 0; i < _practiceTargetHit.Count; i++) if (_practiceTargetHit[i]) done++;
+
+            if (done >= targets.Count)
+            {
+                _audio.PlayExitUnlocked();
+                _ui.ShowToast("SPREY EĞİTİMİ TAMAM! Üç hedef de isabet aldı — artık baykuşa karşı hazırsın.", new Color(0.45f, 1.0f, 0.88f, 1f), 3.4f);
+            }
+            else
+            {
+                _ui.ShowToast($"SPREY İSABETİ! Hedef {hitThisTick + 1}/3 — toplam {done}/{targets.Count}", new Color(0.45f, 1.0f, 0.88f, 1f), 1.8f);
+            }
+        }
+
+        private void UpdateDuelArena(Vector3 flatPlayerPos)
+        {
+            Vector3 flatArena = new Vector3(_forest.DuelArenaCenter.x, 0f, _forest.DuelArenaCenter.z);
+            bool inside = Vector3.Distance(flatPlayerPos, flatArena) <= _forest.DuelArenaRadius;
+
+            if (inside && !_duelActive)
+            {
+                _duelActive = true;
+                _owl.ReconfigureArena(_forest.DuelOwlHome, new List<Vector3>(_forest.DuelOwlWaypoints), _forest.DuelArenaBounds);
+                _owl.SetActive(true);
+                _sprayTutorialStep = _player.HasSprayed ? 2 : 1;
+                _sprayTutorialRepelled = false;
+                _sprayTutorialTimer = 0f;
+                _audio.PlayOwlAlert();
+                _ui.ShowToast("PVP DENEME ALANI — Prens Baykuş ile düello! Yenilirsen arenada yeniden doğarsın.", new Color(1.0f, 0.38f, 0.30f, 1f), 4.5f);
+                _ui.ShowToast("SPREY EĞİTİMİ 1/3 — Sol tıkı basılı tut, sprey ileri doğru koni yayar.", new Color(0.45f, 1.0f, 0.88f, 1f), 5.0f);
+            }
+            else if (!inside && _duelActive)
+            {
+                _duelActive = false;
+                _sprayTutorialStep = 0;
+                _sprayTutorialRepelled = false;
+                _owl.SetActive(false);
+                _owl.ReconfigureArena(_map.OwlHomePosition, _map.OwlPatrolWaypoints, _map.CastleInteriorBounds);
+                _ui.ShowToast("Düellodan ayrıldın. Alıştırma köşesi batıda.", new Color(0.45f, 1.0f, 0.88f, 1f), 2.4f);
+            }
+            else if (inside)
+            {
+                UpdateSprayTutorial();
+            }
+        }
+
+        private void UpdateSprayTutorial()
+        {
+            if (_sprayTutorialStep == 1 && _player.HasSprayed)
+            {
+                _sprayTutorialStep = 2;
+                _sprayTutorialTimer = 0f;
+                _ui.ShowToast("SPREY EĞİTİMİ 2/3 — Baykuşa doğru bak ve sol tıkı basılı tut. Menzil 6 m, koni 31°; baykuş yaklaşınca sık.", new Color(0.45f, 1.0f, 0.88f, 1f), 5.0f);
+                return;
+            }
+
+            if (_sprayTutorialStep == 2 && _sprayTutorialRepelled)
+            {
+                _sprayTutorialStep = 3;
+                _sprayTutorialRepelled = false;
+                _audio.PlayExitUnlocked();
+                _ui.ShowToast("SPREY EĞİTİMİ 3/3 — İsabet! Baykuş 12 sn sonra rastgele bir yerde doğar. Şarj sağ alttaki çubuktan dolar.", new Color(0.45f, 1.0f, 0.88f, 1f), 5.5f);
+                return;
+            }
+
+            if (_sprayTutorialStep == 2 && _player.SprayCharge01 < 0.15f)
+            {
+                _sprayTutorialTimer -= Time.deltaTime;
+                if (_sprayTutorialTimer <= 0f)
+                {
+                    _sprayTutorialTimer = 6f;
+                    _ui.ShowToast("Sprey şarjı bitti — tıkı bırak, çubuk dolunca tekrar bas.", new Color(1.0f, 0.78f, 0.32f, 1f), 2.8f);
+                }
+            }
+        }
+
+        private string DuelMissionText()
+        {
+            switch (_sprayTutorialStep)
+            {
+                case 1: return "SPREY EĞİTİMİ 1/3: Sol tıkı basılı tut — sprey ileri koni yayar";
+                case 2: return "SPREY EĞİTİMİ 2/3: Baykuşa doğru bak ve sol tıkı basılı tut (6 m)";
+                case 3: return "SPREY EĞİTİMİ 3/3: İsabet! Şarj sağ alttaki çubuktan dolar";
+                default: return "PVP DENEME ALANI: Prens Baykuş ile düello — sprey ile uzaklaştır!";
+            }
+        }
+
+        private void RespawnInDuelArena()
+        {
+            _duelDefeats++;
+            Vector3 respawn = _forest.DuelArenaCenter + new Vector3(0f, 0.08f, -5.2f);
+            _player.PlaceAt(respawn, 0f);
+            _player.SetControlEnabled(true);
+            _owl.ReconfigureArena(_forest.DuelOwlHome, new List<Vector3>(_forest.DuelOwlWaypoints), _forest.DuelArenaBounds);
+            _audio.PlayDamage();
+            _ui.ShowToast($"Arenada yenildin! Tekrar dene — yenilgi: {_duelDefeats}", new Color(1.0f, 0.38f, 0.30f, 1f), 2.6f);
         }
 
         private IEnumerator FallToCastleRoutine()
