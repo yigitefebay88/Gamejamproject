@@ -20,10 +20,12 @@ namespace Yanki.Levels.DarkNestLevel
         public float PlayerSpawnYaw { get; private set; }
         private const float DiveEntrySidePad = 2.0f;
         private const float WhaleSpawnPad = 3.0f; // body radius + bounds padding used by WhaleEnemy.ClampToArena
-        private const float WhaleLeadDistance = 8.0f;
+        private const float WhaleLeadDistance = 14.0f;
         public Vector3 SubmarinePosition { get; private set; }
         public float ParkourEndZ { get; private set; }
         public Bounds OceanArenaBounds { get; private set; }
+        public Vector3 DiveZoneCenter { get; private set; }
+        public float DiveZoneRadius { get; private set; }
 
         private Material _woodMat;
         private Material _darkWoodMat;
@@ -49,19 +51,22 @@ namespace Yanki.Levels.DarkNestLevel
             EnsureOceanMaterials();
 
             Vector3 o = OceanOrigin;
-            OceanArenaBounds = new Bounds(o + new Vector3(0f, -6f, 44f), new Vector3(34f, 12f, 108f));
+            OceanArenaBounds = new Bounds(o + new Vector3(0f, -6f, 60f), new Vector3(34f, 12f, 140f));
 
             BuildOceanWaterMesh(o);
             BuildRearCastleBackdrop(o);
             BuildEntranceParkour(o);
+            BuildDiveZoneWater(o);
             BuildUnderwaterArena(o);
             BuildUnderwaterObstacles(o);
             BuildEscapeSubmarine(o);
 
             PlayerSpawnPosition = o + new Vector3(0f, 1.45f, -37.5f);
             PlayerSpawnYaw = 0f; // Looking north (+Z) over the parkour toward the open sea; turn around to see the castle!
-            ParkourEndZ = o.z - 4.0f;
-            SubmarinePosition = o + new Vector3(0f, -6.2f, 91.5f);
+            ParkourEndZ = o.z + 8.0f;
+            SubmarinePosition = o + new Vector3(0f, -6.2f, 123.5f);
+            DiveZoneCenter = o + new Vector3(0f, 0f, ParkourEndZ - o.z + 1.5f);
+            DiveZoneRadius = 7.5f;
         }
 
         /// <summary>
@@ -329,12 +334,14 @@ namespace Yanki.Levels.DarkNestLevel
             CreateJaggedRock(parkour.transform, "Parkour_Rock1", o + new Vector3(1.6f, 0.85f, -23.4f), new Vector3(4.6f, 2.2f, 4.4f), 111, _rockMat);
             BuildWoodenDeck(parkour.transform, "Parkour_Plank2", o + new Vector3(-1.2f, 1.55f, -17.6f), 3.2f, 3.8f, 10f, true);
             CreateJaggedRock(parkour.transform, "Parkour_Rock2", o + new Vector3(1.4f, 1.05f, -11.6f), new Vector3(4.8f, 2.4f, 4.2f), 127, _rockMat);
+            BuildWoodenDeck(parkour.transform, "Parkour_Plank3", o + new Vector3(-1.3f, 1.45f, -5.4f), 3.0f, 3.6f, -6f, true);
+            CreateJaggedRock(parkour.transform, "Parkour_Rock3", o + new Vector3(1.5f, 0.95f, 0.4f), new Vector3(4.4f, 2.3f, 4.0f), 149, _rockMat);
 
             // Final inclined wooden jump-off plank heading straight out over the deep ocean drop-off!
-            var divePlank = BuildWoodenDeck(parkour.transform, "Parkour_DivePlank", o + new Vector3(0f, 1.95f, -5.8f), 3.6f, 4.8f, 0f, false);
+            var divePlank = BuildWoodenDeck(parkour.transform, "Parkour_DivePlank", o + new Vector3(0f, 1.95f, 6.4f), 3.6f, 4.8f, 0f, false);
             divePlank.transform.rotation = Quaternion.Euler(-10f, 0f, 0f);
-            BuildDockLantern(parkour.transform, "DiveLantern_L", o + new Vector3(-1.55f, 2.15f, -4.0f));
-            BuildDockLantern(parkour.transform, "DiveLantern_R", o + new Vector3(1.55f, 2.15f, -4.0f));
+            BuildDockLantern(parkour.transform, "DiveLantern_L", o + new Vector3(-1.55f, 2.15f, 8.2f));
+            BuildDockLantern(parkour.transform, "DiveLantern_R", o + new Vector3(1.55f, 2.15f, 8.2f));
         }
 
         private void BuildDockLantern(Transform parent, string name, Vector3 basePos)
@@ -397,16 +404,16 @@ namespace Yanki.Levels.DarkNestLevel
             var uw = new GameObject("UnderwaterArena");
             uw.transform.SetParent(transform, false);
 
-            // Seabed floor (y = -12.2) spanning z in [-28, 108]
-            CreateBox(uw.transform, "SeabedFloor", o + new Vector3(0f, -12.7f, 40f), new Vector3(44f, 1.0f, 138f), _seabedMat, EchoSurfaceType.Environment, 0.9f);
+            // Seabed floor (y = -12.7) spanning z in [-25, 145]
+            CreateBox(uw.transform, "SeabedFloor", o + new Vector3(0f, -12.7f, 60f), new Vector3(44f, 1.0f, 170f), _seabedMat, EchoSurfaceType.Environment, 0.9f);
 
-            // Canyon walls guiding the chase cleanly toward the submarine (x = ±17.5)
-            CreateBox(uw.transform, "CanyonWall_W", o + new Vector3(-18.5f, -6.5f, 40f), new Vector3(3.0f, 13.5f, 138f), _darkRockMat, EchoSurfaceType.Environment, 1.0f);
-            CreateBox(uw.transform, "CanyonWall_E", o + new Vector3(18.5f, -6.5f, 40f), new Vector3(3.0f, 13.5f, 138f), _darkRockMat, EchoSurfaceType.Environment, 1.0f);
-            CreateBox(uw.transform, "CanyonBackWall_N", o + new Vector3(0f, -6.5f, 107f), new Vector3(42f, 13.5f, 3.0f), _darkRockMat, EchoSurfaceType.Environment, 1.0f);
+            // Canyon walls guiding the chase cleanly toward the submarine (x = ±18.5)
+            CreateBox(uw.transform, "CanyonWall_W", o + new Vector3(-18.5f, -6.5f, 60f), new Vector3(3.0f, 13.5f, 170f), _darkRockMat, EchoSurfaceType.Environment, 1.0f);
+            CreateBox(uw.transform, "CanyonWall_E", o + new Vector3(18.5f, -6.5f, 60f), new Vector3(3.0f, 13.5f, 170f), _darkRockMat, EchoSurfaceType.Environment, 1.0f);
+            CreateBox(uw.transform, "CanyonBackWall_N", o + new Vector3(0f, -6.5f, 139f), new Vector3(42f, 13.5f, 3.0f), _darkRockMat, EchoSurfaceType.Environment, 1.0f);
 
             // Overhead faint moonbeam lights illuminating the underwater obstacle lane
-            for (float lz = 12f; lz <= 82f; lz += 17.5f)
+            for (float lz = 12f; lz <= 114f; lz += 17.5f)
             {
                 var lGo = new GameObject($"UnderwaterShaftLight_{lz:F0}");
                 lGo.transform.SetParent(uw.transform, false);
@@ -417,6 +424,35 @@ namespace Yanki.Levels.DarkNestLevel
                 pt.intensity = 14f;
                 pt.range = 28f;
             }
+        }
+
+        /// <summary>
+        /// Bright blue water disc marking the one spot where the parkour drops into the ocean.
+        /// It reads as a lit plunge pool against the dark sea and doubles as the dive trigger zone.
+        /// </summary>
+        private void BuildDiveZoneWater(Vector3 o)
+        {
+            var zone = new GameObject("DiveZoneWater");
+            zone.transform.SetParent(transform, false);
+            zone.transform.position = new Vector3(DiveZoneCenter.x, -0.22f, DiveZoneCenter.z);
+
+            Shader unlit = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Standard");
+            var mat = CreateUnlitMat("Ocean_DiveZoneBlue", unlit, new Color(0.16f, 0.62f, 0.98f, 0.92f));
+
+            var disc = CreateCylinder(zone.transform, "DiveZoneDisc", Vector3.zero, DiveZoneRadius, 0.06f, mat, EchoSurfaceType.ExitGate, 1.6f);
+            Destroy(disc.GetComponent<Collider>());
+
+            var rim = CreateCylinder(zone.transform, "DiveZoneRim", new Vector3(0f, 0.02f, 0f), DiveZoneRadius * 1.06f, 0.03f, _lanternMat, EchoSurfaceType.ExitGate, 1.8f);
+            Destroy(rim.GetComponent<Collider>());
+
+            var glowGo = new GameObject("DiveZoneGlow");
+            glowGo.transform.SetParent(zone.transform, false);
+            glowGo.transform.localPosition = new Vector3(0f, 0.6f, 0f);
+            var pt = glowGo.AddComponent<Light>();
+            pt.type = LightType.Point;
+            pt.color = new Color(0.24f, 0.68f, 1f, 1f);
+            pt.intensity = 18f;
+            pt.range = 22f;
         }
 
         private void BuildUnderwaterObstacles(Vector3 o)
@@ -436,6 +472,10 @@ namespace Yanki.Levels.DarkNestLevel
                 (new Vector3(-7.2f, -6.5f, 66f), 2.4f, 11.8f),
                 (new Vector3(6.2f,  -6.5f, 70f), 2.5f, 11.8f),
                 (new Vector3(-3.0f, -6.5f, 79f), 2.1f, 11.8f),
+                (new Vector3(5.8f,  -6.5f, 88f), 2.5f, 11.8f),
+                (new Vector3(-6.4f, -6.5f, 97f), 2.3f, 11.8f),
+                (new Vector3(2.2f,  -6.5f, 106f), 2.6f, 11.8f),
+                (new Vector3(-5.0f, -6.5f, 115f), 2.2f, 11.8f),
             };
             for (int i = 0; i < pillars.Length; i++)
             {
@@ -447,11 +487,17 @@ namespace Yanki.Levels.DarkNestLevel
             CreateBox(obs.transform, "SunkenBeam_Low1", o + new Vector3(0f, -9.2f, 26f), new Vector3(18f, 2.2f, 1.8f), _darkWoodMat, EchoSurfaceType.Environment, 1.15f);
             CreateBox(obs.transform, "SunkenBeam_High1", o + new Vector3(0f, -3.1f, 49f), new Vector3(20f, 2.1f, 1.8f), _darkWoodMat, EchoSurfaceType.Environment, 1.15f);
             CreateBox(obs.transform, "SunkenBeam_Low2", o + new Vector3(2f, -9.0f, 61f), new Vector3(16f, 2.2f, 1.8f), _darkWoodMat, EchoSurfaceType.Environment, 1.15f);
+            CreateBox(obs.transform, "SunkenBeam_High2", o + new Vector3(-1f, -3.4f, 92f), new Vector3(18f, 2.1f, 1.8f), _darkWoodMat, EchoSurfaceType.Environment, 1.15f);
 
             // Natural stone arches framing the final sprint to the submarine
             CreateCylinder(obs.transform, "ArchLeft", o + new Vector3(-9.5f, -6.5f, 74f), 1.8f, 11.5f, _darkRockMat, EchoSurfaceType.Environment, 1.15f);
             CreateCylinder(obs.transform, "ArchRight", o + new Vector3(9.5f, -6.5f, 74f), 1.8f, 11.5f, _darkRockMat, EchoSurfaceType.Environment, 1.15f);
             CreateBox(obs.transform, "ArchTop", o + new Vector3(0f, -1.6f, 74f), new Vector3(22f, 1.9f, 2.8f), _darkRockMat, EchoSurfaceType.Environment, 1.2f);
+
+            // Second arch deeper in, so the longer corridor keeps its rhythm
+            CreateCylinder(obs.transform, "ArchLeft_Far", o + new Vector3(-9.5f, -6.5f, 112f), 1.8f, 11.5f, _darkRockMat, EchoSurfaceType.Environment, 1.15f);
+            CreateCylinder(obs.transform, "ArchRight_Far", o + new Vector3(9.5f, -6.5f, 112f), 1.8f, 11.5f, _darkRockMat, EchoSurfaceType.Environment, 1.15f);
+            CreateBox(obs.transform, "ArchTop_Far", o + new Vector3(0f, -1.6f, 112f), new Vector3(22f, 1.9f, 2.8f), _darkRockMat, EchoSurfaceType.Environment, 1.2f);
 
             // Floating moored sea-mines adding dramatic vertical weaving
             Vector3[] mines =
@@ -460,6 +506,9 @@ namespace Yanki.Levels.DarkNestLevel
                 new Vector3(5.2f,  -7.2f, 51f),
                 new Vector3(-4.2f, -4.4f, 62f),
                 new Vector3(4.0f,  -6.0f, 76f),
+                new Vector3(-5.4f, -6.8f, 90f),
+                new Vector3(4.8f,  -4.8f, 103f),
+                new Vector3(-3.6f, -6.2f, 118f),
             };
             for (int i = 0; i < mines.Length; i++)
             {
@@ -471,7 +520,7 @@ namespace Yanki.Levels.DarkNestLevel
 
         private void BuildEscapeSubmarine(Vector3 o)
         {
-            _submarineBasePos = o + new Vector3(0f, -6.2f, 91.5f);
+            _submarineBasePos = o + new Vector3(0f, -6.2f, 123.5f);
             var sub = new GameObject("EscapeSubmarine");
             sub.transform.SetParent(transform, false);
             sub.transform.position = _submarineBasePos;

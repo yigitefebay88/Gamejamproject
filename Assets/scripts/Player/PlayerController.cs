@@ -371,13 +371,7 @@ namespace Yanki.Player
             float swayY = Mathf.Sin(_bobPhase) * 0.07f;
             _cam.transform.localPosition = new Vector3(0f, eyeHeight * 0.72f + swayY, 0f);
 
-            // F/Q still work underwater for dramatic sonar flashes
-            if (EcholocationDotsEnabled && kb != null && kb.fKey.wasPressedThisFrame && _shoutTimer <= 0f)
-                EmitShout();
-            else if (EcholocationDotsEnabled && kb != null && kb.qKey.wasPressedThisFrame && _burstTimer <= 0f)
-                EmitWideShout();
-
-            // Spray is disabled/hidden underwater
+            // Sonar shouts are surface-only: underwater the whale hunts by sound, so F/Q stay silent.
             _spray.Tick(false, _owl, dt);
             _rig.UpdateViewmodel(swimMag * 0.4f, false, _spray.Charge01, dt);
         }

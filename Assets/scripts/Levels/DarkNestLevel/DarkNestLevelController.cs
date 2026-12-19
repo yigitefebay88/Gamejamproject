@@ -1482,8 +1482,15 @@ namespace Yanki.Levels.DarkNestLevel
             {
                 _audio.SetThreatIntensity(0f);
 
-                // Player stepped/jumped off the parkour into the ocean -> plunge underwater!
-                if (_player.transform.position.y < -0.35f || _player.transform.position.z > _ocean.ParkourEndZ + 2.8f)
+                // Only the marked blue plunge pool drops the player underwater; falling anywhere
+                // else on the parkour is a normal fall, not a shortcut into the chase.
+                Vector3 flatPos = new Vector3(_player.transform.position.x, 0f, _player.transform.position.z);
+                Vector3 flatZone = new Vector3(_ocean.DiveZoneCenter.x, 0f, _ocean.DiveZoneCenter.z);
+                bool inDiveZone = Vector3.Distance(flatPos, flatZone) <= _ocean.DiveZoneRadius;
+                bool fellIntoZone = inDiveZone && _player.transform.position.y < -0.35f;
+                bool ranPastZone = inDiveZone && _player.transform.position.z > _ocean.ParkourEndZ + 2.8f;
+
+                if (fellIntoZone || ranPastZone)
                 {
                     _diveDropPosition = _player.transform.position;
                     _transitionRoutine = StartCoroutine(DiveIntoOceanRoutine());
