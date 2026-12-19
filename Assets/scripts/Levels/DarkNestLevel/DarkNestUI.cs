@@ -19,8 +19,14 @@ namespace Yanki.Levels.DarkNestLevel
 
         private GameObject _titlePanel;
         private GameObject _mainMenuGroup;
+        private GameObject _levelSelectPanel;
         private GameObject _howToPlayPanel;
         private GameObject _settingsPanel;
+
+        private Button[] _chapterButtons = new Button[4];
+        private Outline[] _chapterOutlines = new Outline[4];
+        private Text[] _chapterStatusTexts = new Text[4];
+        private Text[] _chapterTitleTexts = new Text[4];
         private GameObject _hudPanel;
         private GameObject _keypadPanel;
         private GameObject _pausePanel;
@@ -182,24 +188,29 @@ namespace Yanki.Levels.DarkNestLevel
             SetRect(sub.rectTransform, new Vector2(0.5f, 0.748f), new Vector2(0.5f, 0.748f), new Vector2(720, 36), Vector2.zero);
 
             // Compact vertical button stack sitting cleanly in the open lower doorway
-            var playBtn = CreateButton(_mainMenuGroup.transform, "PlayBtn", "OYNA", new Vector2(280, 58), true);
-            SetRect(playBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0.365f), new Vector2(0.5f, 0.365f), new Vector2(280, 58), Vector2.zero);
+            var playBtn = CreateButton(_mainMenuGroup.transform, "PlayBtn", "OYNA", new Vector2(280, 56), true);
+            SetRect(playBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0.395f), new Vector2(0.5f, 0.395f), new Vector2(280, 56), Vector2.zero);
             _playBtnOutline = playBtn.GetComponent<Outline>();
             playBtn.onClick.AddListener(controller.StartLevel);
 
-            var howBtn = CreateButton(_mainMenuGroup.transform, "HowToPlayBtn", "NASIL OYNANIR", new Vector2(280, 48));
-            SetRect(howBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0.295f), new Vector2(0.5f, 0.295f), new Vector2(280, 48), Vector2.zero);
+            var selectBtn = CreateButton(_mainMenuGroup.transform, "LevelSelectBtn", "BÖLÜM SEÇ", new Vector2(280, 48));
+            SetRect(selectBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0.326f), new Vector2(0.5f, 0.326f), new Vector2(280, 48), Vector2.zero);
+            selectBtn.onClick.AddListener(OpenLevelSelect);
+
+            var howBtn = CreateButton(_mainMenuGroup.transform, "HowToPlayBtn", "NASIL OYNANIR", new Vector2(280, 46));
+            SetRect(howBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0.264f), new Vector2(0.5f, 0.264f), new Vector2(280, 46), Vector2.zero);
             howBtn.onClick.AddListener(OpenHowToPlay);
 
-            var settingsBtn = CreateButton(_mainMenuGroup.transform, "SettingsBtn", "AYARLAR", new Vector2(280, 48));
-            SetRect(settingsBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0.232f), new Vector2(0.5f, 0.232f), new Vector2(280, 48), Vector2.zero);
+            var settingsBtn = CreateButton(_mainMenuGroup.transform, "SettingsBtn", "AYARLAR", new Vector2(280, 46));
+            SetRect(settingsBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0.204f), new Vector2(0.5f, 0.204f), new Vector2(280, 46), Vector2.zero);
             settingsBtn.onClick.AddListener(OpenSettings);
 
-            var quitBtn = CreateButton(_mainMenuGroup.transform, "QuitBtn", "ÇIKIŞ", new Vector2(280, 46));
-            SetRect(quitBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0.170f), new Vector2(0.5f, 0.170f), new Vector2(280, 46), Vector2.zero);
+            var quitBtn = CreateButton(_mainMenuGroup.transform, "QuitBtn", "ÇIKIŞ", new Vector2(280, 44));
+            SetRect(quitBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0.144f), new Vector2(0.5f, 0.144f), new Vector2(280, 44), Vector2.zero);
             quitBtn.onClick.AddListener(controller.QuitGame);
 
             // === Sub-panels ===
+            BuildLevelSelectPanel(_titlePanel.transform, controller);
             BuildHowToPlayPanel(_titlePanel.transform);
             BuildSettingsPanel(_titlePanel.transform, controller);
         }
@@ -216,7 +227,7 @@ namespace Yanki.Levels.DarkNestLevel
             divider.GetComponent<Image>().raycastTarget = false;
             SetRect(divider.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(680, 2), new Vector2(0, -86));
 
-            AddGuideRow(_howToPlayPanel.transform, "AMAÇ", "1: Orman · 2: Çan Kulesi · 3: Şato · 4: Okyanus'taki işaret fenerlerini yakıp tekneyle kaç!", -130, GoldColor);
+            AddGuideRow(_howToPlayPanel.transform, "AMAÇ", "1: Orman · 2: Çan Kulesi · 3: Şato · 4: Okyanus parkurundan denize atla, balinadan kaçıp denizaltıya bin!", -130, GoldColor);
             AddGuideRow(_howToPlayPanel.transform, "HAREKET", "WASD : Yürü   ·   Shift : Koş   ·   Space : Zıpla   ·   Fare : Bakış", -202, IceBlue);
             AddGuideRow(_howToPlayPanel.transform, "YANKI", "F : İleri uzun yankı   ·   Q : 360° geniş yankı   ·   Adımlar küçük halka yayar", -268, IceBlue);
             AddGuideRow(_howToPlayPanel.transform, "TEHDİT", "Baykuş yaklaştıkça yaydığın mavi noktaların yerine kırmızı noktalar çıkar.", -334, ThreatRed);
@@ -289,9 +300,72 @@ namespace Yanki.Levels.DarkNestLevel
             backBtn.onClick.AddListener(CloseMenuSubpanels);
         }
 
+        private void BuildLevelSelectPanel(Transform root, DarkNestLevelController controller)
+        {
+            _levelSelectPanel = CreateCardPanel(root, "LevelSelectPanel", new Vector2(820, 520));
+            _levelSelectPanel.SetActive(false);
+
+            var header = CreateText(_levelSelectPanel.transform, "Header", "BÖLÜM SEÇ", 38, FontStyle.Bold, IceBlue, TextAnchor.MiddleCenter);
+            SetRect(header.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(640, 56), new Vector2(0, -46));
+
+            var sub = CreateText(_levelSelectPanel.transform, "Sub", "Kilitli bölümler oyunda ulaştıkça otomatik açılır", 17, FontStyle.Normal, SoftBlue, TextAnchor.MiddleCenter);
+            SetRect(sub.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(640, 28), new Vector2(0, -86));
+
+            var divider = CreatePanel(_levelSelectPanel.transform, "Divider", new Color(0.35f, 0.86f, 1.0f, 0.45f));
+            divider.GetComponent<Image>().raycastTarget = false;
+            SetRect(divider.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(700, 2), new Vector2(0, -110));
+
+            string[] names =
+            {
+                "BÖLÜM 1\nORMAN & KUYU",
+                "BÖLÜM 2\nÇAN KULESİ",
+                "BÖLÜM 3\nPRENS'İN ŞATOSU",
+                "BÖLÜM 4\nOKYANUS & DENİZALTI"
+            };
+
+            for (int i = 0; i < 4; i++)
+            {
+                int ch = i + 1;
+                int col = i % 2;
+                int row = i / 2;
+                float x = col == 0 ? -185f : 185f;
+                float y = row == 0 ? -196f : -332f;
+
+                var btn = CreateButton(_levelSelectPanel.transform, $"ChapterBtn_{ch}", "", new Vector2(330, 114), false);
+                SetRect(btn.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(330, 114), new Vector2(x, y));
+                btn.onClick.AddListener(() => controller.StartUnlockedChapter(ch));
+
+                _chapterButtons[i] = btn;
+                _chapterOutlines[i] = btn.GetComponent<Outline>();
+
+                var titleTxt = CreateText(btn.transform, "ChTitle", names[i], 20, FontStyle.Bold, IceBlue, TextAnchor.MiddleCenter);
+                titleTxt.lineSpacing = 1.25f;
+                SetRect(titleTxt.rectTransform, new Vector2(0.5f, 0.62f), new Vector2(0.5f, 0.62f), new Vector2(300, 60), Vector2.zero);
+                _chapterTitleTexts[i] = titleTxt;
+
+                var statusTxt = CreateText(btn.transform, "ChStatus", "AÇIK", 15, FontStyle.Bold, SprayTeal, TextAnchor.MiddleCenter);
+                SetRect(statusTxt.rectTransform, new Vector2(0.5f, 0.20f), new Vector2(0.5f, 0.20f), new Vector2(280, 26), Vector2.zero);
+                _chapterStatusTexts[i] = statusTxt;
+            }
+
+            var backBtn = CreateButton(_levelSelectPanel.transform, "BackBtn", "GERİ", new Vector2(220, 52));
+            SetRect(backBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(220, 52), new Vector2(0, 38));
+            backBtn.onClick.AddListener(CloseMenuSubpanels);
+        }
+
+        private void OpenLevelSelect()
+        {
+            RefreshMenuData();
+            _mainMenuGroup.SetActive(false);
+            _howToPlayPanel.SetActive(false);
+            _settingsPanel.SetActive(false);
+            _levelSelectPanel.SetActive(true);
+        }
+
         private void OpenHowToPlay()
         {
             _mainMenuGroup.SetActive(false);
+            _levelSelectPanel.SetActive(false);
             _settingsPanel.SetActive(false);
             _howToPlayPanel.SetActive(true);
         }
@@ -300,12 +374,14 @@ namespace Yanki.Levels.DarkNestLevel
         {
             RefreshMenuData();
             _mainMenuGroup.SetActive(false);
+            _levelSelectPanel.SetActive(false);
             _howToPlayPanel.SetActive(false);
             _settingsPanel.SetActive(true);
         }
 
         public void CloseMenuSubpanels()
         {
+            if (_levelSelectPanel != null) _levelSelectPanel.SetActive(false);
             if (_howToPlayPanel != null) _howToPlayPanel.SetActive(false);
             if (_settingsPanel != null) _settingsPanel.SetActive(false);
             if (_mainMenuGroup != null) _mainMenuGroup.SetActive(true);
@@ -331,6 +407,31 @@ namespace Yanki.Levels.DarkNestLevel
                 float s = _controller.MouseSensitivity;
                 _sensSlider.SetValueWithoutNotify(s);
                 if (_sensValueText != null) _sensValueText.text = s.ToString("F2");
+            }
+
+            // Refresh chapter lock/unlock states
+            int unlocked = _controller.UnlockedChapter;
+            for (int i = 0; i < 4; i++)
+            {
+                if (_chapterButtons[i] == null) continue;
+                bool isOpen = (i + 1) <= unlocked;
+                _chapterButtons[i].interactable = isOpen;
+
+                var img = _chapterButtons[i].GetComponent<Image>();
+                if (img != null)
+                    img.color = isOpen ? new Color(0.05f, 0.22f, 0.44f, 0.92f) : new Color(0.03f, 0.04f, 0.07f, 0.72f);
+
+                if (_chapterOutlines[i] != null)
+                    _chapterOutlines[i].effectColor = isOpen ? new Color(0.45f, 0.92f, 1.0f, 0.88f) : new Color(0.28f, 0.30f, 0.36f, 0.42f);
+
+                if (_chapterTitleTexts[i] != null)
+                    _chapterTitleTexts[i].color = isOpen ? IceBlue : new Color(0.42f, 0.45f, 0.50f, 0.75f);
+
+                if (_chapterStatusTexts[i] != null)
+                {
+                    _chapterStatusTexts[i].text = isOpen ? "AÇIK  ·  OYNA" : "KİLİTLİ";
+                    _chapterStatusTexts[i].color = isOpen ? SprayTeal : new Color(0.65f, 0.34f, 0.34f, 0.82f);
+                }
             }
         }
 
@@ -571,6 +672,22 @@ namespace Yanki.Levels.DarkNestLevel
                 _treasureText.text = $"İŞARET FENERİ: {litBeacons} / {totalBeacons}";
         }
 
+        public void SetOceanParkourHudMode()
+        {
+            if (_treasureText != null)
+                _treasureText.text = "HEDEF: PARKURDAN DENİZE ATLA";
+            if (_hintText != null)
+                _hintText.text = "WASD: Yürü   ·   Shift: Koş   ·   Space: Zıpla   ·   Arkana bak: Şato";
+        }
+
+        public void SetUnderwaterHudMode(float whaleDist, float subDist)
+        {
+            if (_treasureText != null)
+                _treasureText.text = $"BALİNA: {whaleDist:F0} m   ·   DENİZALTI: {subDist:F0} m";
+            if (_hintText != null)
+                _hintText.text = "WASD: Yüz   ·   Shift: Hızlı Yüz   ·   Space/E: Yukarı   ·   C/Ctrl: Aşağı";
+        }
+
         public void SetBlackFade(float alpha)
         {
             if (_fadeOverlay != null)
@@ -635,9 +752,11 @@ namespace Yanki.Levels.DarkNestLevel
             _toastTimer = duration;
         }
 
-        public void SetEndScreen(bool victory, float elapsed, int stolen, int total, int shouts, float bestTime, bool isNewRecord)
+        public void SetEndScreen(bool victory, float elapsed, int stolen, int total, int shouts, float bestTime, bool isNewRecord, bool fromWhale = false)
         {
-            _endTitleText.text = victory ? "OKYANUSTAN KAÇTIN!" : "PRENS BAYKUŞA YAKALANDIN!";
+            _endTitleText.text = victory
+                ? "OYUN BİTTİ!\nDENİZALTIYLA KAÇTIN!"
+                : (fromWhale ? "DEV BALİNAYA YAKALANDIN!" : "PRENS BAYKUŞA YAKALANDIN!");
             _endTitleText.color = victory ? GoldColor : ThreatRed;
 
             string recordLine = victory
@@ -645,7 +764,8 @@ namespace Yanki.Levels.DarkNestLevel
                 : "";
 
             _endStatsText.text =
-                $"Süre: {FormatTime(elapsed)}\n" +
+                (victory ? "Orman → Çan Kulesi → Şato → Okyanus · Tüm bölümler tamamlandı!\n\n" : "") +
+                $"Toplam Süre: {FormatTime(elapsed)}\n" +
                 $"Çalınan Hazine: {stolen} / {total}\n" +
                 $"Bağırma / Yankı Sayısı: {shouts}" +
                 recordLine;

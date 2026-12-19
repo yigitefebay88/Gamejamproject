@@ -28,7 +28,15 @@ namespace Yanki.Player
         [Header("Health")]
         public int maxHealth = 3;
 
+        [Header("Underwater Swimming")]
+        public float swimSpeed = 6.8f;
+        public float swimSprintSpeed = 10.6f;
+        public float swimVerticalSpeed = 5.4f;
+        public float swimMinY = -11.2f;
+        public float swimMaxY = -1.6f;
+
         public int Health { get; private set; }
+        public bool SwimmingEnabled { get; set; }
         public float ShoutReady01 => Mathf.Clamp01(1f - _shoutTimer / Mathf.Max(0.01f, shoutCooldown));
         public float BurstReady01 => Mathf.Clamp01(1f - _burstTimer / Mathf.Max(0.01f, burstCooldown));
         public float SprayCharge01 => _spray != null ? _spray.Charge01 : 1f;
@@ -192,6 +200,12 @@ namespace Yanki.Player
                 return;
             }
 
+            if (SwimmingEnabled)
+            {
+                UpdateSwimming(dt);
+                return;
+            }
+
             var kb = Keyboard.current;
             var mouse = Mouse.current;
 
@@ -285,6 +299,77 @@ namespace Yanki.Player
             }
 
             _rig.UpdateViewmodel(moveMag, _spray.IsSpraying, _spray.Charge01, dt);
+        }
+
+        private void UpdateSwimming(float dt)
+        {
+            var kb = Keyboard.current;
+            var mouse = Mouse.current;
+
+            if (mouse != null)
+            {
+                Vector2 delta = mouse.delta.ReadValue();
+                _yaw += delta.x * mouseSensitivity;
+                _pitch = Mathf.Clamp(_pitch - delta.y * mouseSensitivity, -75f, 75f);
+            }
+
+            transform.rotation = Quaternion.Euler(0f, _yaw, 0f);
+            _cam.transform.localRotation = Quaternion.Euler(_pitch, 0f, 0f);
+
+            Vector2 input = Vector2.zero;
+            float vertInput = 0f;
+            bool sprint = false;
+
+            if (kb != null)
+            {
+                if (kb.wKey.isPressed || kb.upArrowKey.isPressed) input.y += 1f;
+                if (kb.sKey.isPressed || kb.downArrowKey.isPressed) input.y -= 1f;
+                if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) input.x += 1f;
+                if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) input.x -= 1f;
+                if (kb.spaceKey.isPressed || kb.eKey.isPressed) vertInput += 1f;
+                if (kb.cKey.isPressed || kb.leftCtrlKey.isPressed) vertInput -= 1f;
+                sprint = kb.leftShiftKey.isPressed;
+            }
+
+            if (input.sqrMagnitude > 1f) input.Normalize();
+            if (input.sqrMagnitude > 0.01f || Mathf.Abs(vertInput) > 0.01f) HasMoved = true;
+
+            // Swim along full 3D camera look direction for effortless dodging under/over obstacles
+            Vector3 wishDir = _cam.transform.forward * input.y + _cam.transform.right * input.x + Vector3.up * vertInput;
+            if (wishDir.sqrMagnitude > 1f) wishDir.Normalize();
+
+            float speed = sprint ? swimSprintSpeed : swimSpeed;
+            Vector3 vel = wishDir * speed + _knockbackVel;
+            _knockbackVel = Vector3.Lerp(_knockbackVel, Vector3.zero, 1f - Mathf.Exp(-6.0f * dt));
+
+            _cc.Move(vel * dt);
+
+            // Clamp depth inside underwater canyon
+            Vector3 pos = transform.position;
+            if (pos.y < swimMinY || pos.y > swimMaxY)
+            {
+                bool prev = _cc.enabled;
+                _cc.enabled = false;
+                pos.y = Mathf.Clamp(pos.y, swimMinY, swimMaxY);
+                transform.position = pos;
+                _cc.enabled = prev;
+            }
+
+            // Gentle underwater float sway
+            float swimMag = Mathf.Clamp01(wishDir.magnitude * (sprint ? 1.2f : 1f));
+            _bobPhase += dt * (sprint ? 4.8f : 2.6f);
+            float swayY = Mathf.Sin(_bobPhase) * 0.07f;
+            _cam.transform.localPosition = new Vector3(0f, eyeHeight * 0.72f + swayY, 0f);
+
+            // F/Q still work underwater for dramatic sonar flashes
+            if (EcholocationDotsEnabled && kb != null && kb.fKey.wasPressedThisFrame && _shoutTimer <= 0f)
+                EmitShout();
+            else if (EcholocationDotsEnabled && kb != null && kb.qKey.wasPressedThisFrame && _burstTimer <= 0f)
+                EmitWideShout();
+
+            // Spray is disabled/hidden underwater
+            _spray.Tick(false, _owl, dt);
+            _rig.UpdateViewmodel(swimMag * 0.4f, false, _spray.Charge01, dt);
         }
 
         private void EmitShout()

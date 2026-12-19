@@ -4,21 +4,13 @@ using Yanki.Core;
 
 namespace Yanki.Levels.DarkNestLevel
 {
-    public class OceanBeacon
-    {
-        public string label;
-        public Vector3 position;
-        public GameObject flameObj;
-        public Light flameLight;
-        public bool isLit;
-    }
-
     /// <summary>
-    /// Builds Chapter 4: The Midnight Ocean ("Karanlık Okyanus").
-    /// Features a subdivided rolling ocean mesh with the custom RealisticOcean wave shader,
-    /// weathered wooden piers, a tilted half-sunken shipwreck, craggy sea-rock islands,
-    /// a towering stone lighthouse, 2 storm beacons to ignite, and a bobbing escape boat.
-    /// Placed at an isolated world offset so it never overlaps with Forest, Castle, or Tower.
+    /// Builds Chapter 4: The Midnight Ocean & Underwater Submarine Escape.
+    /// - Behind spawn (-Z): visual silhouette of Prince Owl's Castle towering atop the sea cliff.
+    /// - Entrance parkour (z = -40 to -4): broken docks & sea-stacks leading to a plunge into the ocean.
+    /// - Underwater chase corridor (z = 0 to 92, depth y = -12 to -1): rocks, sunken ship ribs, arches,
+    ///   and moored sea mines to dodge while a giant whale pursues the player.
+    /// - Finale: detailed yellow-steel Escape Submarine with spinning propeller & floodlights.
     /// </summary>
     public class OceanLevelMapBuilder : MonoBehaviour
     {
@@ -26,23 +18,29 @@ namespace Yanki.Levels.DarkNestLevel
 
         public Vector3 PlayerSpawnPosition { get; private set; }
         public float PlayerSpawnYaw { get; private set; }
-        public Vector3 OwlHomePosition { get; private set; }
-        public Vector3 ExitPosition { get; private set; }
+        public Vector3 UnderwaterEntryPosition { get; private set; }
+        public Vector3 WhaleSpawnPosition { get; private set; }
+        public Vector3 SubmarinePosition { get; private set; }
+        public float ParkourEndZ { get; private set; }
         public Bounds OceanArenaBounds { get; private set; }
-        public List<OceanBeacon> Beacons { get; private set; } = new List<OceanBeacon>();
-        public List<Vector3> OwlPatrolWaypoints { get; private set; } = new List<Vector3>();
 
         private Material _woodMat;
         private Material _darkWoodMat;
         private Material _rockMat;
         private Material _darkRockMat;
-        private Material _lighthouseMat;
+        private Material _castleStoneMat;
+        private Material _castleWindowMat;
         private Material _lanternMat;
+        private Material _subYellowMat;
+        private Material _subDarkMat;
+        private Material _subGlassMat;
+        private Material _seabedMat;
+        private Material _mineMat;
         private Material _oceanMat;
 
-        private Transform _escapeBoat;
-        private Vector3 _boatBasePos;
-        private Transform _lighthouseBeamPivot;
+        private Transform _submarineRoot;
+        private Transform _submarinePropeller;
+        private Vector3 _submarineBasePos;
 
         public void Build()
         {
@@ -50,41 +48,42 @@ namespace Yanki.Levels.DarkNestLevel
             EnsureOceanMaterials();
 
             Vector3 o = OceanOrigin;
-            OceanArenaBounds = new Bounds(o + new Vector3(0f, 6f, 6f), new Vector3(54f, 10f, 96f));
+            OceanArenaBounds = new Bounds(o + new Vector3(0f, -6f, 44f), new Vector3(34f, 12f, 108f));
 
             BuildOceanWaterMesh(o);
-            BuildStartDockAndBridges(o);
-            BuildSeaStackIslands(o);
-            BuildSunkenShipwreck(o);
-            BuildLighthouseIsland(o);
-            BuildBeacons(o);
-            BuildEscapeBoat(o);
-            BuildPatrolWaypoints(o);
+            BuildRearCastleBackdrop(o);
+            BuildEntranceParkour(o);
+            BuildUnderwaterArena(o);
+            BuildUnderwaterObstacles(o);
+            BuildEscapeSubmarine(o);
 
-            PlayerSpawnPosition = o + new Vector3(0f, 1.35f, -38f);
-            PlayerSpawnYaw = 0f;
-            OwlHomePosition = o + new Vector3(0f, 7.5f, 18f);
-            ExitPosition = o + new Vector3(0f, 1.2f, 51.5f);
+            PlayerSpawnPosition = o + new Vector3(0f, 1.45f, -37.5f);
+            PlayerSpawnYaw = 0f; // Looking north (+Z) over the parkour toward the open sea; turn around to see the castle!
+            ParkourEndZ = o.z - 4.0f;
+            UnderwaterEntryPosition = o + new Vector3(0f, -6.0f, 2.5f);
+            WhaleSpawnPosition = o + new Vector3(0f, -5.8f, -15.5f);
+            SubmarinePosition = o + new Vector3(0f, -6.2f, 91.5f);
         }
 
         private void EnsureOceanMaterials()
         {
-            Shader lit = Shader.Find("Universal Render Pipeline/Lit");
-            if (lit == null) lit = Shader.Find("Standard");
-            if (lit == null) lit = Shader.Find("Universal Render Pipeline/Unlit");
-
-            Shader unlit = Shader.Find("Universal Render Pipeline/Unlit");
-            if (unlit == null) unlit = lit;
+            Shader lit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard") ?? Shader.Find("Universal Render Pipeline/Unlit");
+            Shader unlit = Shader.Find("Universal Render Pipeline/Unlit") ?? lit;
 
             _woodMat = CreateLitMat("Ocean_Wood", lit, new Color(0.28f, 0.19f, 0.12f, 1f), 0.14f);
             _darkWoodMat = CreateLitMat("Ocean_DarkWood", lit, new Color(0.16f, 0.11f, 0.08f, 1f), 0.10f);
-            _rockMat = CreateLitMat("Ocean_SeaRock", lit, new Color(0.22f, 0.25f, 0.29f, 1f), 0.22f);
-            _darkRockMat = CreateLitMat("Ocean_WetRock", lit, new Color(0.12f, 0.15f, 0.19f, 1f), 0.48f);
-            _lighthouseMat = CreateLitMat("Ocean_Lighthouse", lit, new Color(0.56f, 0.58f, 0.62f, 1f), 0.18f);
+            _rockMat = CreateLitMat("Ocean_SeaRock", lit, new Color(0.20f, 0.24f, 0.29f, 1f), 0.22f);
+            _darkRockMat = CreateLitMat("Ocean_WetRock", lit, new Color(0.10f, 0.14f, 0.20f, 1f), 0.48f);
+            _seabedMat = CreateLitMat("Ocean_Seabed", lit, new Color(0.06f, 0.12f, 0.16f, 1f), 0.12f);
+            _castleStoneMat = CreateLitMat("Ocean_CastleStone", lit, new Color(0.22f, 0.25f, 0.31f, 1f), 0.15f);
+            _mineMat = CreateLitMat("Ocean_SeaMine", lit, new Color(0.16f, 0.17f, 0.19f, 1f), 0.45f);
 
-            _lanternMat = new Material(unlit) { name = "Ocean_LanternGlow" };
-            if (_lanternMat.HasProperty("_BaseColor")) _lanternMat.SetColor("_BaseColor", new Color(1.0f, 0.72f, 0.24f, 1f));
-            if (_lanternMat.HasProperty("_Color")) _lanternMat.SetColor("_Color", new Color(1.0f, 0.72f, 0.24f, 1f));
+            _subYellowMat = CreateLitMat("Sub_HullYellow", lit, new Color(0.88f, 0.68f, 0.12f, 1f), 0.55f);
+            _subDarkMat = CreateLitMat("Sub_DarkSteel", lit, new Color(0.14f, 0.18f, 0.22f, 1f), 0.62f);
+
+            _castleWindowMat = CreateUnlitMat("Ocean_CastleWindow", unlit, new Color(0.95f, 0.68f, 0.28f, 1f));
+            _lanternMat = CreateUnlitMat("Ocean_LanternGlow", unlit, new Color(1.0f, 0.78f, 0.32f, 1f));
+            _subGlassMat = CreateUnlitMat("Sub_CockpitGlow", unlit, new Color(0.45f, 0.96f, 0.90f, 1f));
 
             Shader oceanShader = Shader.Find("Yanki/RealisticOcean");
             if (oceanShader != null)
@@ -106,6 +105,14 @@ namespace Yanki.Levels.DarkNestLevel
             return mat;
         }
 
+        private static Material CreateUnlitMat(string name, Shader shader, Color color)
+        {
+            var mat = new Material(shader) { name = name };
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color);
+            if (mat.HasProperty("_Color")) mat.SetColor("_Color", color);
+            return mat;
+        }
+
         private void ClearExisting()
         {
             for (int i = transform.childCount - 1; i >= 0; i--)
@@ -114,37 +121,31 @@ namespace Yanki.Levels.DarkNestLevel
                 if (Application.isPlaying) Destroy(child);
                 else DestroyImmediate(child);
             }
-            Beacons.Clear();
-            OwlPatrolWaypoints.Clear();
-            _escapeBoat = null;
-            _lighthouseBeamPivot = null;
+            _submarineRoot = null;
+            _submarinePropeller = null;
         }
 
         public void ResetOcean()
         {
-            for (int i = 0; i < Beacons.Count; i++)
+            if (_submarineRoot != null)
             {
-                Beacons[i].isLit = false;
-                if (Beacons[i].flameObj != null) Beacons[i].flameObj.SetActive(false);
-                if (Beacons[i].flameLight != null) Beacons[i].flameLight.enabled = false;
+                _submarineRoot.position = _submarineBasePos;
             }
         }
 
         private void Update()
         {
-            if (_escapeBoat != null)
+            float t = Time.time;
+            if (_submarineRoot != null)
             {
-                float t = Time.time;
-                float bob = Mathf.Sin(t * 1.45f) * 0.22f;
-                float roll = Mathf.Sin(t * 1.1f) * 3.5f;
-                float pitch = Mathf.Cos(t * 1.35f) * 2.4f;
-                _escapeBoat.position = _boatBasePos + new Vector3(0f, bob, 0f);
-                _escapeBoat.rotation = Quaternion.Euler(pitch, 0f, roll);
+                float bob = Mathf.Sin(t * 1.15f) * 0.28f;
+                float roll = Mathf.Sin(t * 0.85f) * 2.2f;
+                _submarineRoot.position = _submarineBasePos + new Vector3(0f, bob, 0f);
+                _submarineRoot.rotation = Quaternion.Euler(0f, 180f, roll);
             }
-
-            if (_lighthouseBeamPivot != null)
+            if (_submarinePropeller != null)
             {
-                _lighthouseBeamPivot.Rotate(0f, 38f * Time.deltaTime, 0f, Space.World);
+                _submarinePropeller.Rotate(0f, 0f, 240f * Time.deltaTime, Space.Self);
             }
         }
 
@@ -152,11 +153,10 @@ namespace Yanki.Levels.DarkNestLevel
         {
             var waterGo = new GameObject("RealisticOceanSurface");
             waterGo.transform.SetParent(transform, false);
-            waterGo.transform.position = o + new Vector3(0f, -0.2f, 6f);
+            waterGo.transform.position = o + new Vector3(0f, -0.25f, 28f);
 
-            // High-density 130x130 grid over 240x240m for smooth Gerstner-style rolling waves
-            const int res = 130;
-            const float size = 240f;
+            const int res = 120;
+            const float size = 260f;
             float half = size * 0.5f;
 
             var verts = new Vector3[(res + 1) * (res + 1)];
@@ -205,48 +205,143 @@ namespace Yanki.Levels.DarkNestLevel
             mr.receiveShadows = false;
         }
 
-        private void BuildStartDockAndBridges(Vector3 o)
+        /// <summary>
+        /// Towering castle silhouette behind the player (-Z) so turning around shows where they came from.
+        /// </summary>
+        private void BuildRearCastleBackdrop(Vector3 o)
         {
-            var docks = new GameObject("WoodenDocksAndBridges");
-            docks.transform.SetParent(transform, false);
+            var castle = new GameObject("RearCastleSilhouette");
+            castle.transform.SetParent(transform, false);
+            Vector3 c = o + new Vector3(0f, 0f, -66f);
 
-            // Starting weathered castle sea-dock (z in [-42, -31], y = 1.2m)
-            BuildWoodenDeck(docks.transform, "StartPier", o + new Vector3(0f, 1.15f, -36.5f), 5.2f, 11.0f, 0f, true);
+            // Craggy cliff foundation rising from the sea
+            CreateJaggedRock(castle.transform, "CastleCliff_Center", c + new Vector3(0f, 3.0f, 0f), new Vector3(46f, 12f, 26f), 701, _darkRockMat);
+            CreateJaggedRock(castle.transform, "CastleCliff_W", c + new Vector3(-22f, 1.5f, 3f), new Vector3(18f, 9f, 18f), 707, _darkRockMat);
+            CreateJaggedRock(castle.transform, "CastleCliff_E", c + new Vector3(22f, 1.5f, 3f), new Vector3(18f, 9f, 18f), 713, _darkRockMat);
 
-            // Walkable plank bridge from StartPier (-31) to Sea-Stack Island 1 (-21)
-            BuildWoodenDeck(docks.transform, "Bridge_StartToRock1", o + new Vector3(-1.4f, 1.22f, -26.2f), 2.8f, 10.6f, -15f, true);
+            // Main keep wall & high central citadel
+            Vector3 keepBase = c + new Vector3(0f, 7.5f, 0f);
+            CreateBox(castle.transform, "CastleCurtainWall", keepBase + new Vector3(0f, 8.5f, 4.5f), new Vector3(32f, 17f, 4.5f), _castleStoneMat, EchoSurfaceType.Environment, 1.15f);
+            CreateBox(castle.transform, "CastleMainKeep", keepBase + new Vector3(0f, 15.5f, -3.5f), new Vector3(19f, 28f, 14f), _castleStoneMat, EchoSurfaceType.Environment, 1.18f);
 
-            // Bridge from Island 1 (-15) to Shipwreck Stern (-6)
-            BuildWoodenDeck(docks.transform, "Bridge_Rock1ToShip", o + new Vector3(1.0f, 1.48f, -10.5f), 2.8f, 11.5f, 38f, true);
+            // Battlements along the curtain wall
+            for (int bx = -14; bx <= 14; bx += 4)
+            {
+                CreateBox(castle.transform, $"WallMerlon_{bx}", keepBase + new Vector3(bx, 18.0f, 6.2f), new Vector3(2.0f, 2.2f, 1.4f), _castleStoneMat, EchoSurfaceType.Environment, 1.15f);
+            }
 
-            // Bridge from Shipwreck Bow (10) to Sea-Stack Island 2 (18)
-            BuildWoodenDeck(docks.transform, "Bridge_ShipToRock2", o + new Vector3(0.5f, 1.55f, 14.0f), 2.8f, 11.8f, -44f, true);
+            // 4 iconic castle corner towers with pointed roofs
+            Vector3[] towerOffsets =
+            {
+                new Vector3(-16.5f, 12.5f, 5.5f),
+                new Vector3(16.5f, 12.5f, 5.5f),
+                new Vector3(-11.0f, 22.0f, -3.5f),
+                new Vector3(11.0f, 22.0f, -3.5f),
+            };
+            float[] towerHeights = { 24f, 24f, 30f, 30f };
+            float[] towerRadii = { 3.6f, 3.6f, 3.0f, 3.0f };
 
-            // Bridge from Island 2 (24) to Lighthouse Island (32)
-            BuildWoodenDeck(docks.transform, "Bridge_Rock2ToLighthouse", o + new Vector3(-2.4f, 1.45f, 28.0f), 2.8f, 10.2f, 28f, true);
+            for (int i = 0; i < towerOffsets.Length; i++)
+            {
+                Vector3 tp = keepBase + towerOffsets[i];
+                CreateCylinder(castle.transform, $"CastleTower_{i}", tp, towerRadii[i], towerHeights[i], _castleStoneMat, EchoSurfaceType.Environment, 1.2f);
+                // Stepped conical spire roof silhouette
+                CreateCylinder(castle.transform, $"TowerRim_{i}", tp + Vector3.up * (towerHeights[i] * 0.5f + 0.6f), towerRadii[i] + 0.55f, 1.2f, _darkRockMat, EchoSurfaceType.Environment, 1.2f);
+                CreateCylinder(castle.transform, $"TowerRoof_{i}", tp + Vector3.up * (towerHeights[i] * 0.5f + 3.4f), towerRadii[i] * 0.68f, 4.8f, _darkRockMat, EchoSurfaceType.Environment, 1.2f);
+                CreateCylinder(castle.transform, $"TowerTip_{i}", tp + Vector3.up * (towerHeights[i] * 0.5f + 6.8f), towerRadii[i] * 0.22f, 2.8f, _darkRockMat, EchoSurfaceType.Environment, 1.2f);
+            }
 
-            // Final Boat Pier extending north from Lighthouse Island (z in [43, 50.5])
-            BuildWoodenDeck(docks.transform, "BoatPier", o + new Vector3(0f, 1.15f, 46.8f), 3.6f, 8.2f, 0f, true);
+            // Warm faintly glowing castle windows & arched gatehouse exit behind the player
+            Vector3[] winPositions =
+            {
+                keepBase + new Vector3(-5.0f, 21f, 3.6f),
+                keepBase + new Vector3(5.0f, 21f, 3.6f),
+                keepBase + new Vector3(0.0f, 23f, 3.6f),
+                keepBase + new Vector3(-16.5f, 19f, 9.2f),
+                keepBase + new Vector3(16.5f, 19f, 9.2f),
+            };
+            for (int i = 0; i < winPositions.Length; i++)
+            {
+                var w = CreateBox(castle.transform, $"CastleWindow_{i}", winPositions[i], new Vector3(1.5f, 2.8f, 0.4f), _castleWindowMat, EchoSurfaceType.Treasure, 1.4f);
+                Destroy(w.GetComponent<Collider>());
+            }
+
+            // Arched exit doorway glow facing the player + soft rim light so the castle reads crisply in the night fog
+            var gateGlow = CreateBox(castle.transform, "CastleExitArchGlow", keepBase + new Vector3(0f, 3.2f, 6.9f), new Vector3(4.8f, 6.4f, 0.4f), _castleWindowMat, EchoSurfaceType.Environment, 1.2f);
+            Destroy(gateGlow.GetComponent<Collider>());
+
+            var rimLightGo = new GameObject("CastleBackdropLight");
+            rimLightGo.transform.SetParent(castle.transform, false);
+            rimLightGo.transform.position = keepBase + new Vector3(0f, 14f, 18f);
+            var rimLight = rimLightGo.AddComponent<Light>();
+            rimLight.type = LightType.Point;
+            rimLight.color = new Color(0.55f, 0.68f, 0.92f, 1f);
+            rimLight.intensity = 22f;
+            rimLight.range = 65f;
         }
 
-        private void BuildWoodenDeck(Transform parent, string name, Vector3 center, float width, float length, float yawDeg, bool withPilings)
+        /// <summary>
+        /// Short, engaging parkour path starting from the castle cliff dock and ending at a broken plunge edge.
+        /// </summary>
+        private void BuildEntranceParkour(Vector3 o)
+        {
+            var parkour = new GameObject("EntranceParkour");
+            parkour.transform.SetParent(transform, false);
+
+            // Solid starting dock right outside the castle gate (z = -43..-33)
+            BuildWoodenDeck(parkour.transform, "StartDock", o + new Vector3(0f, 1.15f, -38.0f), 6.2f, 10.5f, 0f, true);
+
+            // Lantern posts flanking the start dock so both the dock and the rear castle look atmospheric
+            BuildDockLantern(parkour.transform, "Lantern_L", o + new Vector3(-2.6f, 1.25f, -40.5f));
+            BuildDockLantern(parkour.transform, "Lantern_R", o + new Vector3(2.6f, 1.25f, -40.5f));
+
+            // Stepping parkour sequence (comfortable jump gaps of ~2.2m to 2.9m)
+            BuildWoodenDeck(parkour.transform, "Parkour_Plank1", o + new Vector3(-1.4f, 1.35f, -29.0f), 3.4f, 3.6f, -8f, true);
+            CreateJaggedRock(parkour.transform, "Parkour_Rock1", o + new Vector3(1.6f, 0.85f, -23.4f), new Vector3(4.6f, 2.2f, 4.4f), 111, _rockMat);
+            BuildWoodenDeck(parkour.transform, "Parkour_Plank2", o + new Vector3(-1.2f, 1.55f, -17.6f), 3.2f, 3.8f, 10f, true);
+            CreateJaggedRock(parkour.transform, "Parkour_Rock2", o + new Vector3(1.4f, 1.05f, -11.6f), new Vector3(4.8f, 2.4f, 4.2f), 127, _rockMat);
+
+            // Final inclined wooden jump-off plank heading straight out over the deep ocean drop-off!
+            var divePlank = BuildWoodenDeck(parkour.transform, "Parkour_DivePlank", o + new Vector3(0f, 1.95f, -5.8f), 3.6f, 4.8f, 0f, false);
+            divePlank.transform.rotation = Quaternion.Euler(-10f, 0f, 0f);
+            BuildDockLantern(parkour.transform, "DiveLantern_L", o + new Vector3(-1.55f, 2.15f, -4.0f));
+            BuildDockLantern(parkour.transform, "DiveLantern_R", o + new Vector3(1.55f, 2.15f, -4.0f));
+        }
+
+        private void BuildDockLantern(Transform parent, string name, Vector3 basePos)
+        {
+            var root = new GameObject(name);
+            root.transform.SetParent(parent, false);
+            CreateCylinder(root.transform, "Post", basePos + Vector3.up * 1.1f, 0.12f, 2.2f, _darkWoodMat, EchoSurfaceType.Environment, 1.15f);
+            var bulb = CreateSphere(root.transform, "Bulb", basePos + Vector3.up * 2.3f, 0.24f, _lanternMat, EchoSurfaceType.Treasure, 1.8f);
+            Destroy(bulb.GetComponent<Collider>());
+
+            var lGo = new GameObject("LanternLight");
+            lGo.transform.SetParent(root.transform, false);
+            lGo.transform.position = basePos + Vector3.up * 2.35f;
+            var pt = lGo.AddComponent<Light>();
+            pt.type = LightType.Point;
+            pt.color = new Color(1.0f, 0.72f, 0.26f, 1f);
+            pt.intensity = 6.5f;
+            pt.range = 16f;
+        }
+
+        private GameObject BuildWoodenDeck(Transform parent, string name, Vector3 center, float width, float length, float yawDeg, bool withPilings)
         {
             var root = new GameObject(name);
             root.transform.SetParent(parent, false);
             root.transform.position = center;
             root.transform.rotation = Quaternion.Euler(0f, yawDeg, 0f);
 
-            // Solid walkable deck surface
-            var deck = CreateBox(root.transform, "Deck", center, new Vector3(width, 0.24f, length), _woodMat, EchoSurfaceType.Nest, 1.15f);
+            var deck = CreateBox(root.transform, "Deck", center, new Vector3(width, 0.28f, length), _woodMat, EchoSurfaceType.Nest, 1.16f);
             deck.transform.rotation = root.transform.rotation;
 
-            // Plank seam ribs across the top for weathered detail
-            int planks = Mathf.Max(4, Mathf.RoundToInt(length * 0.9f));
+            int planks = Mathf.Max(3, Mathf.RoundToInt(length * 0.9f));
             for (int p = 0; p < planks; p++)
             {
                 float zOff = Mathf.Lerp(-length * 0.46f, length * 0.46f, p / (float)(planks - 1));
                 var rib = CreateBox(root.transform, $"Plank_{p}",
-                    root.transform.TransformPoint(new Vector3(0f, 0.14f, zOff)),
+                    root.transform.TransformPoint(new Vector3(0f, 0.16f, zOff)),
                     new Vector3(width * 0.96f, 0.05f, 0.22f), _darkWoodMat, EchoSurfaceType.Environment, 1.05f);
                 rib.transform.rotation = root.transform.rotation;
                 Destroy(rib.GetComponent<Collider>());
@@ -256,179 +351,149 @@ namespace Yanki.Levels.DarkNestLevel
             {
                 for (int side = -1; side <= 1; side += 2)
                 {
-                    float px = side * (width * 0.5f - 0.12f);
-                    for (int k = 0; k < 3; k++)
+                    float px = side * (width * 0.5f - 0.16f);
+                    for (int k = 0; k < 2; k++)
                     {
-                        float pz = Mathf.Lerp(-length * 0.42f, length * 0.42f, k / 2f);
-                        Vector3 postPos = root.transform.TransformPoint(new Vector3(px, -0.55f, pz));
-                        CreateCylinder(root.transform, $"Piling_{side}_{k}", postPos, 0.18f, 3.2f, _darkWoodMat, EchoSurfaceType.Environment, 1.10f);
+                        float pz = Mathf.Lerp(-length * 0.38f, length * 0.38f, k);
+                        Vector3 postPos = root.transform.TransformPoint(new Vector3(px, -0.85f, pz));
+                        CreateCylinder(root.transform, $"Piling_{side}_{k}", postPos, 0.18f, 3.6f, _darkWoodMat, EchoSurfaceType.Environment, 1.10f);
                     }
                 }
             }
+            return root;
         }
 
-        private void BuildSeaStackIslands(Vector3 o)
+        private void BuildUnderwaterArena(Vector3 o)
         {
-            var rocks = new GameObject("SeaStackIslands");
-            rocks.transform.SetParent(transform, false);
+            var uw = new GameObject("UnderwaterArena");
+            uw.transform.SetParent(transform, false);
 
-            // Island 1 (Stepping plateau at (-3, 0, -18))
-            CreateJaggedRock(rocks.transform, "Island1_Main", o + new Vector3(-3.2f, 0.35f, -18.0f), new Vector3(7.4f, 2.2f, 7.2f), 101, _rockMat);
-            CreateJaggedRock(rocks.transform, "Island1_Spire", o + new Vector3(-7.6f, 1.6f, -19.2f), new Vector3(3.2f, 5.4f, 3.0f), 107, _darkRockMat);
+            // Seabed floor (y = -12.2) spanning z in [-28, 108]
+            CreateBox(uw.transform, "SeabedFloor", o + new Vector3(0f, -12.7f, 40f), new Vector3(44f, 1.0f, 138f), _seabedMat, EchoSurfaceType.Environment, 0.9f);
 
-            // Island 2 (High reef plateau at (-5, 0, 20))
-            CreateJaggedRock(rocks.transform, "Island2_Main", o + new Vector3(-4.8f, 0.45f, 20.0f), new Vector3(7.8f, 2.3f, 7.6f), 203, _rockMat);
-            CreateJaggedRock(rocks.transform, "Island2_Spire", o + new Vector3(-9.2f, 2.2f, 21.5f), new Vector3(3.4f, 6.8f, 3.4f), 211, _darkRockMat);
+            // Canyon walls guiding the chase cleanly toward the submarine (x = ±17.5)
+            CreateBox(uw.transform, "CanyonWall_W", o + new Vector3(-18.5f, -6.5f, 40f), new Vector3(3.0f, 13.5f, 138f), _darkRockMat, EchoSurfaceType.Environment, 1.0f);
+            CreateBox(uw.transform, "CanyonWall_E", o + new Vector3(18.5f, -6.5f, 40f), new Vector3(3.0f, 13.5f, 138f), _darkRockMat, EchoSurfaceType.Environment, 1.0f);
+            CreateBox(uw.transform, "CanyonBackWall_N", o + new Vector3(0f, -6.5f, 107f), new Vector3(42f, 13.5f, 3.0f), _darkRockMat, EchoSurfaceType.Environment, 1.0f);
 
-            // Distant dramatic sea-stacks emerging from the dark waves around the arena
-            (Vector3 pos, Vector3 scale, int seed)[] seaStacks =
+            // Overhead faint moonbeam lights illuminating the underwater obstacle lane
+            for (float lz = 12f; lz <= 82f; lz += 17.5f)
             {
-                (new Vector3(-22f, 2.6f, -8f),  new Vector3(6.5f, 9.5f, 6.2f), 301),
-                (new Vector3(24f, 3.2f, 4f),    new Vector3(7.5f, 11.5f, 7.0f), 307),
-                (new Vector3(-24f, 2.4f, 30f),  new Vector3(6.8f, 8.8f, 6.5f), 313),
-                (new Vector3(22f, 2.8f, 36f),   new Vector3(7.2f, 10.2f, 6.8f), 319),
-                (new Vector3(18f, 1.4f, -28f),  new Vector3(5.2f, 5.5f, 5.0f), 325),
-            };
-            for (int i = 0; i < seaStacks.Length; i++)
-            {
-                var s = seaStacks[i];
-                CreateJaggedRock(rocks.transform, $"SeaStack_{i}", o + s.pos, s.scale, s.seed, _darkRockMat);
-            }
-        }
-
-        private void BuildSunkenShipwreck(Vector3 o)
-        {
-            var ship = new GameObject("TiltedShipwreck");
-            ship.transform.SetParent(transform, false);
-
-            Vector3 shipCenter = o + new Vector3(6.0f, 1.05f, 2.0f);
-            Quaternion shipTilt = Quaternion.Euler(4f, -12f, -7f);
-
-            // Walkable main ship hull deck
-            var deck = CreateBox(ship.transform, "ShipDeck", shipCenter, new Vector3(5.6f, 0.5f, 16.5f), _woodMat, EchoSurfaceType.Nest, 1.18f);
-            deck.transform.rotation = shipTilt;
-
-            // Hull side bulwarks (left & right rails)
-            var sideL = CreateBox(ship.transform, "ShipSide_L", shipCenter + shipTilt * new Vector3(-2.65f, 0.65f, 0f), new Vector3(0.32f, 1.1f, 16.2f), _darkWoodMat, EchoSurfaceType.Environment, 1.15f);
-            sideL.transform.rotation = shipTilt;
-            var sideR = CreateBox(ship.transform, "ShipSide_R", shipCenter + shipTilt * new Vector3(2.65f, 0.65f, 0f), new Vector3(0.32f, 1.1f, 16.2f), _darkWoodMat, EchoSurfaceType.Environment, 1.15f);
-            sideR.transform.rotation = shipTilt;
-
-            // Broken main mast & cross-yardarm silhouetted against the night sky
-            var mast = CreateCylinder(ship.transform, "BrokenMast", shipCenter + shipTilt * new Vector3(0f, 4.2f, -1.5f), 0.34f, 8.2f, _darkWoodMat, EchoSurfaceType.Environment, 1.22f);
-            mast.transform.rotation = shipTilt * Quaternion.Euler(8f, 0f, -10f);
-            var yard = CreateCylinder(ship.transform, "Yardarm", shipCenter + shipTilt * new Vector3(0f, 6.2f, -1.2f), 0.16f, 6.8f, _darkWoodMat, EchoSurfaceType.Environment, 1.18f);
-            yard.transform.rotation = shipTilt * Quaternion.Euler(0f, 0f, 82f);
-        }
-
-        private void BuildLighthouseIsland(Vector3 o)
-        {
-            var lh = new GameObject("LighthouseIsland");
-            lh.transform.SetParent(transform, false);
-
-            Vector3 islandCenter = o + new Vector3(0f, 0.35f, 38.0f);
-            CreateJaggedRock(lh.transform, "LighthouseRock", islandCenter, new Vector3(13.5f, 2.5f, 12.5f), 401, _rockMat);
-
-            // Towering stone lighthouse beside the pier (offset slightly east at x = +4.2 so pier path is open)
-            Vector3 towerBase = o + new Vector3(4.5f, 1.2f, 38.5f);
-            CreateCylinder(lh.transform, "LighthouseBase", towerBase + Vector3.up * 3.0f, 2.3f, 6.0f, _lighthouseMat, EchoSurfaceType.Nest, 1.22f);
-            CreateCylinder(lh.transform, "LighthouseShaft", towerBase + Vector3.up * 9.0f, 1.8f, 6.2f, _lighthouseMat, EchoSurfaceType.Nest, 1.25f);
-            CreateCylinder(lh.transform, "LighthouseGallery", towerBase + Vector3.up * 12.4f, 2.25f, 0.6f, _darkRockMat, EchoSurfaceType.Nest, 1.30f);
-
-            // Glowing rotating lighthouse lantern room at top
-            Vector3 lanternPos = towerBase + Vector3.up * 13.8f;
-            CreateSphere(lh.transform, "LighthouseLantern", lanternPos, 1.15f, _lanternMat, EchoSurfaceType.Treasure, 1.85f);
-            CreateCylinder(lh.transform, "LighthouseRoof", towerBase + Vector3.up * 15.2f, 1.8f, 1.2f, _darkRockMat, EchoSurfaceType.Environment, 1.2f);
-
-            var beamPivot = new GameObject("LighthouseBeamPivot");
-            beamPivot.transform.SetParent(lh.transform, false);
-            beamPivot.transform.position = lanternPos;
-            _lighthouseBeamPivot = beamPivot.transform;
-
-            var spotGo = new GameObject("LighthouseSpotLight");
-            spotGo.transform.SetParent(beamPivot.transform, false);
-            spotGo.transform.localRotation = Quaternion.Euler(14f, 0f, 0f);
-            var spot = spotGo.AddComponent<Light>();
-            spot.type = LightType.Spot;
-            spot.color = new Color(1.0f, 0.84f, 0.48f, 1f);
-            spot.intensity = 18f;
-            spot.range = 75f;
-            spot.spotAngle = 42f;
-        }
-
-        private void BuildBeacons(Vector3 o)
-        {
-            var bRoot = new GameObject("StormBeacons");
-            bRoot.transform.SetParent(transform, false);
-
-            (string label, Vector3 pos)[] defs =
-            {
-                ("Gemi İşaret Feneri", o + new Vector3(5.6f, 1.65f, 6.5f)),     // Shipwreck bow
-                ("Deniz Feneri Ateşi", o + new Vector3(1.6f, 1.55f, 38.5f)),    // Lighthouse base
-            };
-
-            for (int i = 0; i < defs.Length; i++)
-            {
-                var d = defs[i];
-                CreateCylinder(bRoot.transform, $"Brazier_{i}", d.pos + Vector3.up * 0.55f, 0.55f, 1.1f, _darkRockMat, EchoSurfaceType.Treasure, 1.65f);
-
-                var flame = CreateSphere(bRoot.transform, $"BeaconFlame_{i}", d.pos + Vector3.up * 1.45f, 0.42f, _lanternMat, EchoSurfaceType.Treasure, 2.0f);
-                Destroy(flame.GetComponent<Collider>());
-                flame.SetActive(false);
-
-                var lGo = new GameObject($"BeaconLight_{i}");
-                lGo.transform.SetParent(bRoot.transform, false);
-                lGo.transform.position = d.pos + Vector3.up * 1.75f;
+                var lGo = new GameObject($"UnderwaterShaftLight_{lz:F0}");
+                lGo.transform.SetParent(uw.transform, false);
+                lGo.transform.position = o + new Vector3(Mathf.Sin(lz * 0.1f) * 3.5f, -2.5f, lz);
                 var pt = lGo.AddComponent<Light>();
                 pt.type = LightType.Point;
-                pt.color = new Color(1.0f, 0.70f, 0.22f, 1f);
-                pt.intensity = 6.5f;
-                pt.range = 16f;
-                pt.enabled = false;
-
-                Beacons.Add(new OceanBeacon
-                {
-                    label = d.label,
-                    position = d.pos + Vector3.up * 1.0f,
-                    flameObj = flame,
-                    flameLight = pt,
-                    isLit = false
-                });
+                pt.color = new Color(0.24f, 0.68f, 0.88f, 1f);
+                pt.intensity = 14f;
+                pt.range = 28f;
             }
         }
 
-        private void BuildEscapeBoat(Vector3 o)
+        private void BuildUnderwaterObstacles(Vector3 o)
         {
-            _boatBasePos = o + new Vector3(0f, 0.35f, 52.8f);
-            var boat = new GameObject("EscapeBoat");
-            boat.transform.SetParent(transform, false);
-            boat.transform.position = _boatBasePos;
-            _escapeBoat = boat.transform;
+            var obs = new GameObject("UnderwaterObstacles");
+            obs.transform.SetParent(transform, false);
 
-            CreateBox(boat.transform, "BoatHull", _boatBasePos, new Vector3(2.4f, 0.7f, 5.2f), _woodMat, EchoSurfaceType.ExitGate, 1.6f);
-            CreateBox(boat.transform, "BoatBench1", _boatBasePos + new Vector3(0f, 0.45f, -0.9f), new Vector3(2.0f, 0.16f, 0.5f), _darkWoodMat, EchoSurfaceType.ExitGate, 1.4f);
-            CreateBox(boat.transform, "BoatBench2", _boatBasePos + new Vector3(0f, 0.45f, 0.9f), new Vector3(2.0f, 0.16f, 0.5f), _darkWoodMat, EchoSurfaceType.ExitGate, 1.4f);
+            // Tall jagged coral / basalt pillars to weave left & right around
+            (Vector3 pos, float r, float h)[] pillars =
+            {
+                (new Vector3(-6.5f, -6.5f, 15f), 2.4f, 11.8f),
+                (new Vector3(6.8f,  -6.5f, 22f), 2.6f, 11.8f),
+                (new Vector3(-1.2f, -6.5f, 31f), 2.2f, 11.8f),
+                (new Vector3(-8.5f, -6.5f, 41f), 2.8f, 11.8f),
+                (new Vector3(7.6f,  -6.5f, 44f), 2.5f, 11.8f),
+                (new Vector3(0.5f,  -6.5f, 55f), 2.6f, 11.8f),
+                (new Vector3(-7.2f, -6.5f, 66f), 2.4f, 11.8f),
+                (new Vector3(6.2f,  -6.5f, 70f), 2.5f, 11.8f),
+                (new Vector3(-3.0f, -6.5f, 79f), 2.1f, 11.8f),
+            };
+            for (int i = 0; i < pillars.Length; i++)
+            {
+                var p = pillars[i];
+                CreateCylinder(obs.transform, $"ReefPillar_{i}", o + p.pos, p.r, p.h, _rockMat, EchoSurfaceType.Environment, 1.15f);
+            }
 
-            var boatLantern = CreateSphere(boat.transform, "BoatLantern", _boatBasePos + new Vector3(0f, 1.15f, -1.9f), 0.22f, _lanternMat, EchoSurfaceType.ExitGate, 2.0f);
-            Destroy(boatLantern.GetComponent<Collider>());
+            // Horizontal sunken-ship beams to swim OVER or UNDER
+            CreateBox(obs.transform, "SunkenBeam_Low1", o + new Vector3(0f, -9.2f, 26f), new Vector3(18f, 2.2f, 1.8f), _darkWoodMat, EchoSurfaceType.Environment, 1.15f);
+            CreateBox(obs.transform, "SunkenBeam_High1", o + new Vector3(0f, -3.1f, 49f), new Vector3(20f, 2.1f, 1.8f), _darkWoodMat, EchoSurfaceType.Environment, 1.15f);
+            CreateBox(obs.transform, "SunkenBeam_Low2", o + new Vector3(2f, -9.0f, 61f), new Vector3(16f, 2.2f, 1.8f), _darkWoodMat, EchoSurfaceType.Environment, 1.15f);
 
-            var lGo = new GameObject("BoatLight");
-            lGo.transform.SetParent(boat.transform, false);
-            lGo.transform.position = _boatBasePos + new Vector3(0f, 1.4f, -1.9f);
-            var pt = lGo.AddComponent<Light>();
-            pt.type = LightType.Point;
-            pt.color = new Color(0.45f, 1.0f, 0.88f, 1f);
-            pt.intensity = 4.8f;
-            pt.range = 14f;
+            // Natural stone arches framing the final sprint to the submarine
+            CreateCylinder(obs.transform, "ArchLeft", o + new Vector3(-9.5f, -6.5f, 74f), 1.8f, 11.5f, _darkRockMat, EchoSurfaceType.Environment, 1.15f);
+            CreateCylinder(obs.transform, "ArchRight", o + new Vector3(9.5f, -6.5f, 74f), 1.8f, 11.5f, _darkRockMat, EchoSurfaceType.Environment, 1.15f);
+            CreateBox(obs.transform, "ArchTop", o + new Vector3(0f, -1.6f, 74f), new Vector3(22f, 1.9f, 2.8f), _darkRockMat, EchoSurfaceType.Environment, 1.2f);
+
+            // Floating moored sea-mines adding dramatic vertical weaving
+            Vector3[] mines =
+            {
+                new Vector3(-5.0f, -5.5f, 36f),
+                new Vector3(5.2f,  -7.2f, 51f),
+                new Vector3(-4.2f, -4.4f, 62f),
+                new Vector3(4.0f,  -6.0f, 76f),
+            };
+            for (int i = 0; i < mines.Length; i++)
+            {
+                Vector3 mp = o + mines[i];
+                CreateSphere(obs.transform, $"SeaMine_{i}", mp, 1.05f, _mineMat, EchoSurfaceType.Owl, 1.3f);
+                CreateCylinder(obs.transform, $"MineChain_{i}", new Vector3(mp.x, (mp.y - 12.2f) * 0.5f, mp.z), 0.08f, mp.y - (-12.2f), _subDarkMat, EchoSurfaceType.Environment, 1.0f);
+            }
         }
 
-        private void BuildPatrolWaypoints(Vector3 o)
+        private void BuildEscapeSubmarine(Vector3 o)
         {
-            OwlPatrolWaypoints.Add(o + new Vector3(-8f, 7.5f, -16f));
-            OwlPatrolWaypoints.Add(o + new Vector3(8f, 8.2f, 2f));
-            OwlPatrolWaypoints.Add(o + new Vector3(-7f, 7.8f, 20f));
-            OwlPatrolWaypoints.Add(o + new Vector3(4f, 9.0f, 38f));
-            OwlPatrolWaypoints.Add(o + new Vector3(0f, 7.5f, 12f));
+            _submarineBasePos = o + new Vector3(0f, -6.2f, 91.5f);
+            var sub = new GameObject("EscapeSubmarine");
+            sub.transform.SetParent(transform, false);
+            sub.transform.position = _submarineBasePos;
+            sub.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+            _submarineRoot = sub.transform;
+
+            // Main yellow-steel submarine hull
+            var hull = CreateCylinder(sub.transform, "SubHull", Vector3.zero, 2.6f, 11.2f, _subYellowMat, EchoSurfaceType.ExitGate, 1.7f);
+            hull.transform.localPosition = Vector3.zero;
+            hull.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+
+            // Rounded bow & stern caps
+            var bow = CreateSphere(sub.transform, "SubBow", Vector3.zero, 2.6f, _subYellowMat, EchoSurfaceType.ExitGate, 1.7f);
+            bow.transform.localPosition = new Vector3(0f, 0f, 5.4f);
+            var stern = CreateSphere(sub.transform, "SubStern", Vector3.zero, 2.1f, _subDarkMat, EchoSurfaceType.ExitGate, 1.5f);
+            stern.transform.localPosition = new Vector3(0f, 0f, -5.6f);
+
+            // Glowing teal cockpit viewport facing the incoming player
+            var glass = CreateSphere(sub.transform, "CockpitGlass", Vector3.zero, 1.75f, _subGlassMat, EchoSurfaceType.ExitGate, 2.0f);
+            glass.transform.localPosition = new Vector3(0f, 0.35f, 6.4f);
+            Destroy(glass.GetComponent<Collider>());
+
+            // Conning tower sail & periscope
+            var tower = CreateBox(sub.transform, "ConningTower", Vector3.zero, new Vector3(1.8f, 2.4f, 3.6f), _subDarkMat, EchoSurfaceType.ExitGate, 1.6f);
+            tower.transform.localPosition = new Vector3(0f, 3.0f, 0.4f);
+            var scope = CreateCylinder(sub.transform, "Periscope", Vector3.zero, 0.16f, 2.0f, _subDarkMat, EchoSurfaceType.ExitGate, 1.5f);
+            scope.transform.localPosition = new Vector3(0f, 4.9f, 1.1f);
+
+            // Stabilizer fins
+            var diveFin = CreateBox(sub.transform, "DiveFins", Vector3.zero, new Vector3(7.6f, 0.25f, 1.8f), _subDarkMat, EchoSurfaceType.ExitGate, 1.5f);
+            diveFin.transform.localPosition = new Vector3(0f, 0f, 0.4f);
+
+            // Spinning rear propeller
+            var propPivot = new GameObject("PropellerPivot");
+            propPivot.transform.SetParent(sub.transform, false);
+            propPivot.transform.localPosition = new Vector3(0f, 0f, -7.8f);
+            _submarinePropeller = propPivot.transform;
+            var blade1 = CreateBox(propPivot.transform, "PropBlade1", Vector3.zero, new Vector3(3.4f, 0.48f, 0.18f), _subDarkMat, EchoSurfaceType.ExitGate, 1.5f);
+            blade1.transform.localPosition = Vector3.zero;
+            var blade2 = CreateBox(propPivot.transform, "PropBlade2", Vector3.zero, new Vector3(0.48f, 3.4f, 0.18f), _subDarkMat, EchoSurfaceType.ExitGate, 1.5f);
+            blade2.transform.localPosition = Vector3.zero;
+
+            // Bright welcoming beacon + forward floodlight so players spot the submarine clearly down the trench
+            var subLightGo = new GameObject("SubBeaconLight");
+            subLightGo.transform.SetParent(sub.transform, false);
+            subLightGo.transform.localPosition = new Vector3(0f, 1.0f, 8.2f);
+            var pt = subLightGo.AddComponent<Light>();
+            pt.type = LightType.Point;
+            pt.color = new Color(0.38f, 1.0f, 0.88f, 1f);
+            pt.intensity = 24f;
+            pt.range = 42f;
         }
 
         private static GameObject CreateJaggedRock(Transform parent, string name, Vector3 pos, Vector3 scale, int seed, Material mat)
@@ -490,7 +555,7 @@ namespace Yanki.Levels.DarkNestLevel
                 Vector3 n = baseVerts[i];
                 float noise = Mathf.Sin(n.x * 3.1f + sx) * 0.14f + Mathf.Cos(n.y * 4.3f + sy) * 0.12f + Mathf.Sin((n.z + n.x) * 5.2f + sz) * 0.09f;
                 Vector3 p = n * (0.5f * (1f + noise));
-                if (p.y > 0.28f) p.y = Mathf.Lerp(p.y, 0.32f, 0.6f); // Flatter walkable top on sea-stack plateaus
+                if (p.y > 0.28f) p.y = Mathf.Lerp(p.y, 0.32f, 0.6f);
                 baseVerts[i] = p;
             }
 

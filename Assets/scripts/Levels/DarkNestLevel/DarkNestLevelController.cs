@@ -46,12 +46,16 @@ namespace Yanki.Levels.DarkNestLevel
         private OceanLevelMapBuilder _ocean;
         private PlayerController _player;
         private OwlEnemy _owl;
+        private WhaleEnemy _whale;
         private DarkNestAudioSynth _audio;
         private DarkNestUI _ui;
 
         private const string PrefMouseSens = "Yanki_MouseSens";
         private const string PrefMuted = "Yanki_Muted";
         private const string PrefBestTime = "Yanki_BestTime";
+        private const string PrefUnlockedChapter = "Yanki_UnlockedChapter";
+
+        private int _unlockedChapter = 1;
 
         private int _currentChapter = 1;
         private float _forestBeaconTimer;
@@ -59,7 +63,7 @@ namespace Yanki.Levels.DarkNestLevel
         private float _forestOwlShadowTimer;
         private int _brokenSealsCount;
         private float _towerBellTimer;
-        private int _litBeaconsCount;
+        private bool _oceanUnderwater;
         private Coroutine _transitionRoutine;
 
         private int _stolenCount;
@@ -77,6 +81,7 @@ namespace Yanki.Levels.DarkNestLevel
         public bool IsMuted => _audio != null && _audio.IsMuted;
         public float BestTime => _bestTime;
         public bool IsNewRecord => _isNewRecord;
+        public int UnlockedChapter => _unlockedChapter;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void AutoBootstrap()
@@ -121,6 +126,7 @@ namespace Yanki.Levels.DarkNestLevel
                 _audio.ToggleMute();
 
             _bestTime = PlayerPrefs.GetFloat(PrefBestTime, -1f);
+            _unlockedChapter = Mathf.Clamp(PlayerPrefs.GetInt(PrefUnlockedChapter, 1), 1, 4);
 
             // Sonar Point Cloud System
             var sonarGo = new GameObject("SonarDotSystem");
@@ -180,6 +186,18 @@ namespace Yanki.Levels.DarkNestLevel
                 _ui?.ShowToast("Prens Baykuş yeniden doğdu!", new Color(1.0f, 0.34f, 0.28f, 1f), 1.8f);
             };
 
+            // Whale Enemy (Chapter 4 underwater chaser)
+            var whaleGo = new GameObject("WhaleEnemy");
+            whaleGo.transform.SetParent(transform, false);
+            _whale = whaleGo.AddComponent<WhaleEnemy>();
+            _whale.Initialize();
+            _whale.OnWhaleBite += () =>
+            {
+                _audio.PlayDamage();
+                _ui?.FlashDamage();
+                _ui?.ShowToast("Balina çarptı! Denizaltıya yüz!", new Color(1.0f, 0.28f, 0.24f, 1f), 1.6f);
+            };
+
             // Temporary Human Player
             var playerGo = new GameObject("PlayerCharacter");
             playerGo.transform.SetParent(transform, false);
@@ -196,6 +214,7 @@ namespace Yanki.Levels.DarkNestLevel
             _player.OnSprayStateChanged += spraying => _audio.SetSpraying(spraying);
             _player.OnDamaged += _ =>
             {
+                if (_currentChapter == 4 && _oceanUnderwater) return;
                 _audio.PlayDamage();
                 _ui?.FlashDamage();
                 _ui?.ShowToast("Baykuş saldırdı!", new Color(1.0f, 0.25f, 0.22f, 1f), 1.4f);
@@ -204,6 +223,8 @@ namespace Yanki.Levels.DarkNestLevel
 
             _owl.SetPlayerReference(_player);
             _owl.SetActive(false);
+            _whale.SetPlayerReference(_player);
+            _whale.SetActive(false);
 
             // UI
             var uiGo = new GameObject("DarkNestUI");
@@ -311,15 +332,32 @@ namespace Yanki.Levels.DarkNestLevel
             }
             if (_forestMoonLight != null)
                 _forestMoonLight.enabled = true;
+        }
 
-            if (_ocean != null)
+        private void ApplyUnderwaterAtmosphere()
+        {
+            if (_mainCam != null)
+                _mainCam.backgroundColor = new Color(0.01f, 0.06f, 0.11f, 1f);
+
+            RenderSettings.skybox = null;
+            RenderSettings.ambientMode = AmbientMode.Flat;
+            RenderSettings.ambientLight = new Color(0.08f, 0.24f, 0.34f, 1f);
+            RenderSettings.ambientIntensity = 1.0f;
+            RenderSettings.reflectionIntensity = 0.2f;
+            RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.ExponentialSquared;
+            RenderSettings.fogColor = new Color(0.015f, 0.09f, 0.16f, 1f);
+            RenderSettings.fogDensity = 0.024f;
+
+            Light[] lights = FindObjectsByType<Light>(FindObjectsInactive.Exclude);
+            for (int i = 0; i < lights.Length; i++)
             {
-                for (int i = 0; i < _ocean.Beacons.Count; i++)
-                {
-                    if (_ocean.Beacons[i].flameLight != null)
-                        _ocean.Beacons[i].flameLight.enabled = _ocean.Beacons[i].isLit;
-                }
+                bool isOceanLight = _ocean != null && lights[i].transform.IsChildOf(_ocean.transform);
+                bool isWhaleLight = _whale != null && lights[i].transform.IsChildOf(_whale.transform);
+                lights[i].enabled = isOceanLight || isWhaleLight;
             }
+            if (_forestMoonLight != null)
+                _forestMoonLight.enabled = false;
         }
 
         private void EnsureMaterials()
@@ -383,6 +421,27 @@ namespace Yanki.Levels.DarkNestLevel
             _ui.SetState(State);
         }
 
+        public void UnlockChapter(int chapter)
+        {
+            int clamped = Mathf.Clamp(chapter, 1, 4);
+            if (clamped > _unlockedChapter)
+            {
+                _unlockedChapter = clamped;
+                PlayerPrefs.SetInt(PrefUnlockedChapter, _unlockedChapter);
+                PlayerPrefs.Save();
+                _ui?.RefreshMenuData();
+            }
+        }
+
+        public void StartUnlockedChapter(int chapter)
+        {
+            if (chapter > _unlockedChapter) return;
+            if (chapter == 1) StartForestChapter();
+            else if (chapter == 2) StartTowerChapter();
+            else if (chapter == 3) StartCastleChapter();
+            else if (chapter == 4) StartOceanChapter();
+        }
+
         public void StartCastleChapter()
         {
             StartCastleChapterInternal(false);
@@ -393,6 +452,7 @@ namespace Yanki.Levels.DarkNestLevel
             if (!fromTower)
                 StopActiveTransition();
             _currentChapter = 3;
+            UnlockChapter(3);
             _audio.SetOceanAmbience(false);
             ApplyCastlePitchBlackAtmosphere();
             _sonar.ClearAllDots();
@@ -442,6 +502,7 @@ namespace Yanki.Levels.DarkNestLevel
             if (!fromFall)
                 StopActiveTransition();
             _currentChapter = 2;
+            UnlockChapter(2);
             _audio.SetOceanAmbience(false);
             ApplyCastlePitchBlackAtmosphere();
             _sonar.ClearAllDots();
@@ -483,31 +544,33 @@ namespace Yanki.Levels.DarkNestLevel
             if (!fromCastle)
                 StopActiveTransition();
             _currentChapter = 4;
+            UnlockChapter(4);
+            _oceanUnderwater = false;
             _ocean?.ResetOcean();
             ApplyOceanAtmosphere();
             _sonar.ClearAllDots();
-            _litBeaconsCount = 0;
             _exitUnlocked = false;
             if (!fromCastle) _elapsed = 0f;
             _isNewRecord = false;
 
+            _whale?.SetActive(false);
+            _owl.SetActive(false);
+            _player.SwimmingEnabled = false;
             _player.PlaceAt(_ocean.PlayerSpawnPosition, _ocean.PlayerSpawnYaw);
-            _owl.ReconfigureArena(_ocean.OwlHomePosition, _ocean.OwlPatrolWaypoints, _ocean.OceanArenaBounds);
-            _owl.SetActive(true);
             _player.EcholocationDotsEnabled = true;
-            _player.SprayEnabled = true;
-            _player.SetSprayVisible(true);
+            _player.SprayEnabled = false;
+            _player.SetSprayVisible(false);
             _player.SetControlEnabled(true);
             _audio.SetOceanAmbience(true);
 
             State = LevelState.Playing;
-            _ui.SetInteractPromptText("[E] İŞARET FENERİNİ YAK");
+            _ui.SetInteractPromptText("");
             _ui.SetChapterHudMode(false);
-            _ui.SetOceanHudMode(0, _ocean.Beacons.Count);
+            _ui.SetOceanParkourHudMode();
             _ui.SetState(State);
 
             if (fromCastle)
-                _ui.ShowToast("Şatodan okyanus kıyısına çıktın! Fenerleri yakıp tekneye ulaş!", new Color(0.45f, 1.0f, 0.88f, 1f), 3.8f);
+                _ui.ShowToast("Şatodan kaçtın! Arkanda şato, önünde parkur... Denize atla!", new Color(0.45f, 1.0f, 0.88f, 1f), 4.0f);
             else
                 _ui.SetBlackFade(0f);
         }
@@ -537,6 +600,8 @@ namespace Yanki.Levels.DarkNestLevel
 
             _owl.ResetOwl();
             _owl.SetActive(false);
+            _whale?.SetActive(false);
+            _player.SwimmingEnabled = false;
             _player.PlaceAt(_map.PlayerSpawnPosition, _map.PlayerSpawnYaw);
             _player.SetControlEnabled(false);
             _player.SprayEnabled = false;
@@ -702,6 +767,8 @@ namespace Yanki.Levels.DarkNestLevel
             _audio.SetOceanAmbience(false);
             _audio.PlayVictory();
             _owl.SetActive(false);
+            _whale?.SetActive(false);
+            _player.SwimmingEnabled = false;
             _player.SetControlEnabled(false);
             _player.SetSprayVisible(false);
 
@@ -719,14 +786,17 @@ namespace Yanki.Levels.DarkNestLevel
 
         private void HandleDefeat()
         {
+            bool fromWhale = _currentChapter == 4 && _oceanUnderwater;
             State = LevelState.Defeat;
             _audio.SetSpraying(false);
             _audio.SetThreatIntensity(0f);
             _audio.SetOceanAmbience(false);
             _owl.SetActive(false);
+            _whale?.SetActive(false);
+            _player.SwimmingEnabled = false;
             _player.SetControlEnabled(false);
             _player.SetSprayVisible(false);
-            _ui.SetEndScreen(false, _elapsed, _stolenCount, _map.Treasures.Count, _player.ShoutsEmitted, _bestTime, false);
+            _ui.SetEndScreen(false, _elapsed, _stolenCount, _map.Treasures.Count, _player.ShoutsEmitted, _bestTime, false, fromWhale);
             _ui.SetState(State);
         }
 
@@ -1100,91 +1170,73 @@ namespace Yanki.Levels.DarkNestLevel
 
         private void UpdateOceanChapter()
         {
+            if (!_oceanUnderwater)
+            {
+                _audio.SetThreatIntensity(0f);
+
+                // Player stepped/jumped off the parkour into the ocean -> plunge underwater!
+                if (_player.transform.position.y < -0.35f || _player.transform.position.z > _ocean.ParkourEndZ + 2.8f)
+                {
+                    _transitionRoutine = StartCoroutine(DiveIntoOceanRoutine());
+                    return;
+                }
+
+                float parkourDist = Mathf.Max(0f, _ocean.ParkourEndZ - _player.transform.position.z);
+                float arrowDegP;
+                string arrowLblP;
+                ComputeGuideArrow(new Vector3(_ocean.OceanArenaBounds.center.x, 1.5f, _ocean.ParkourEndZ), "DENİZE ATLA", out arrowDegP, out arrowLblP);
+
+                _ui.UpdateHud(
+                    "BÖLÜM 4/4: Parkuru geç ve denize atla! (Arkanda şato görünüyor)",
+                    0,
+                    1,
+                    1,
+                    false,
+                    false,
+                    parkourDist > 2.5f,
+                    arrowDegP,
+                    arrowLblP,
+                    _player.Health,
+                    _player.maxHealth,
+                    _player.LastEchoDistance,
+                    0f,
+                    _player.ShoutReady01,
+                    _player.BurstReady01,
+                    _player.SprayCharge01,
+                    _audio.IsMuted,
+                    _player.HasMoved
+                );
+                _ui.SetOceanParkourHudMode();
+                return;
+            }
+
+            // === Phase 2: Underwater Whale Chase toward the Escape Submarine ===
             _audio.SetThreatIntensity(_sonar.ThreatBlend01);
 
-            // Water hazard: falling off docks/rocks into the ocean deals 1 heart and resets to dock
-            if (_player.transform.position.y < -0.45f)
+            float distToSub = Vector3.Distance(_player.transform.position, _ocean.SubmarinePosition);
+            if (distToSub <= 7.2f)
             {
-                _audio.PlayOceanSplash();
-                _player.TakeDamageFromOwl(_player.transform.position + Vector3.forward);
-                if (State == LevelState.Playing && _player.Health > 0)
-                {
-                    _player.PlaceAt(_ocean.PlayerSpawnPosition, _ocean.PlayerSpawnYaw);
-                    _ui.ShowToast("Okyanusa düştün! (-1 Can)", new Color(1.0f, 0.35f, 0.30f, 1f), 2.2f);
-                }
+                _transitionRoutine = StartCoroutine(BoardSubmarineFinaleRoutine());
                 return;
             }
 
-            // Find nearest unlit Storm Beacon
-            OceanBeacon nearestBeacon = null;
-            float nearestDist = float.MaxValue;
-            for (int i = 0; i < _ocean.Beacons.Count; i++)
-            {
-                var b = _ocean.Beacons[i];
-                if (b.isLit) continue;
-                float d = Vector3.Distance(_player.transform.position + Vector3.up * 0.9f, b.position);
-                if (d < nearestDist)
-                {
-                    nearestDist = d;
-                    nearestBeacon = b;
-                }
-            }
+            float arrowDeg;
+            string arrowLbl;
+            ComputeGuideArrow(_ocean.SubmarinePosition, "DENİZALTI", out arrowDeg, out arrowLbl);
 
-            bool nearBeacon = nearestBeacon != null && nearestDist <= 3.8f;
-            var kb = Keyboard.current;
-            if (nearBeacon && kb != null && kb.eKey.wasPressedThisFrame)
-            {
-                nearestBeacon.isLit = true;
-                if (nearestBeacon.flameObj != null) nearestBeacon.flameObj.SetActive(true);
-                if (nearestBeacon.flameLight != null) nearestBeacon.flameLight.enabled = true;
-                _litBeaconsCount++;
-                _audio.PlayBeaconIgnite();
-                _owl.AlertFromTreasureStolen(_player.transform.position);
-
-                if (_litBeaconsCount >= _ocean.Beacons.Count)
-                {
-                    _exitUnlocked = true;
-                    _audio.PlayExitUnlocked();
-                    _ui.ShowToast("Fenerler yandı! Deniz feneri iskelesindeki tekneye koş!", new Color(0.42f, 1.0f, 0.84f, 1f), 3.6f);
-                }
-                else
-                {
-                    _ui.ShowToast($"{nearestBeacon.label} yakıldı! ({_litBeaconsCount}/{_ocean.Beacons.Count})", new Color(1.0f, 0.86f, 0.30f, 1f), 2.2f);
-                }
-            }
-
-            if (_exitUnlocked && Vector3.Distance(_player.transform.position, _ocean.ExitPosition) <= 4.5f)
-            {
-                HandleVictory();
-                return;
-            }
-
-            bool showGuide = false;
-            float arrowDeg = 0f;
-            string arrowLbl = "";
-            if (_exitUnlocked)
-            {
-                showGuide = true;
-                ComputeGuideArrow(_ocean.ExitPosition, "TEKNE", out arrowDeg, out arrowLbl);
-            }
-            else if (nearestBeacon != null)
-            {
-                showGuide = true;
-                ComputeGuideArrow(nearestBeacon.position, "FENER", out arrowDeg, out arrowLbl);
-            }
-
-            string mission = _exitUnlocked
-                ? "BÖLÜM 4/4: Deniz feneri iskelesindeki kurtarma teknesine bin!"
-                : $"BÖLÜM 4/4: Okyanus kayalıklarını geçip 2 işaret fenerini yak ({_litBeaconsCount}/2)";
+            float whaleDist = _whale != null ? _whale.DistanceToPlayer : 99f;
+            string mission = whaleDist < 14f
+                ? "BALİNA ÇOK YAKIN! Engellerden kaçıp DENİZALTIYA yüz!"
+                : "BÖLÜM 4/4: Balinadan kaç, engelleri aş ve DENİZALTIYA ulaş!";
 
             _ui.UpdateHud(
                 mission,
-                _litBeaconsCount,
-                _ocean.Beacons.Count,
-                _ocean.Beacons.Count,
-                _exitUnlocked,
-                nearBeacon,
-                showGuide,
+                0,
+                1,
+                1,
+                true,
+                false,
+                true,
                 arrowDeg,
                 arrowLbl,
                 _player.Health,
@@ -1197,7 +1249,72 @@ namespace Yanki.Levels.DarkNestLevel
                 _audio.IsMuted,
                 _player.HasMoved
             );
-            _ui.SetOceanHudMode(_litBeaconsCount, _ocean.Beacons.Count);
+            _ui.SetUnderwaterHudMode(whaleDist, distToSub);
+        }
+
+        private IEnumerator DiveIntoOceanRoutine()
+        {
+            State = LevelState.FallingTransition;
+            _player.SetControlEnabled(false);
+            _audio.PlayOceanSplash();
+
+            float fadeOut = 0.42f;
+            float t = 0f;
+            while (t < fadeOut)
+            {
+                t += Time.deltaTime;
+                _ui.SetBlackFade(Mathf.Clamp01(t / fadeOut));
+                yield return null;
+            }
+
+            _oceanUnderwater = true;
+            ApplyUnderwaterAtmosphere();
+            _sonar.ClearAllDots();
+            _player.SwimmingEnabled = true;
+            _player.PlaceAt(_ocean.UnderwaterEntryPosition, 0f);
+            _player.SetSprayVisible(false);
+            _player.SetControlEnabled(true);
+
+            // Spawn the giant whale right behind the player!
+            _whale.PlaceAndActivate(_ocean.WhaleSpawnPosition, Quaternion.identity);
+            _audio.PlayOwlAlert();
+
+            State = LevelState.Playing;
+            _ui.SetState(State);
+            _ui.ShowToast("DENİZE DÜŞTÜN! Arkandan dev bir balina geliyor — DENİZALTIYA YÜZ!", new Color(1.0f, 0.38f, 0.30f, 1f), 4.0f);
+
+            float fadeIn = 0.45f;
+            float f = 0f;
+            while (f < fadeIn)
+            {
+                f += Time.deltaTime;
+                _ui.SetBlackFade(1f - Mathf.Clamp01(f / fadeIn));
+                yield return null;
+            }
+            _ui.SetBlackFade(0f);
+            _transitionRoutine = null;
+        }
+
+        private IEnumerator BoardSubmarineFinaleRoutine()
+        {
+            State = LevelState.FallingTransition;
+            _player.SetControlEnabled(false);
+            _whale?.SetActive(false);
+            _audio.PlayExitUnlocked();
+            _ui.ShowToast("Denizaltıya bindin! Kaçış başlıyor...", new Color(0.42f, 1.0f, 0.86f, 1f), 1.8f);
+
+            float fadeOut = 1.05f;
+            float t = 0f;
+            while (t < fadeOut)
+            {
+                t += Time.deltaTime;
+                _ui.SetBlackFade(Mathf.Clamp01(t / fadeOut));
+                yield return null;
+            }
+
+            _ui.SetBlackFade(0f);
+            HandleVictory();
+            _transitionRoutine = null;
         }
 
         private IEnumerator TransitionToCastleRoutine()
