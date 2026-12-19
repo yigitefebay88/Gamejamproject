@@ -55,6 +55,12 @@ namespace Yanki.Core
         public bool IsThreatInView => _owlProximity01 > 0.35f;
 
         /// <summary>
+        /// Number of dots that had to recycle a still-live slot because the pool was full.
+        /// Stays at zero while the reclaim scan finds free or expired slots.
+        /// </summary>
+        public int PoolOverflows => _poolOverflows;
+
+        /// <summary>
         /// Only a small slice of the echo cloud ever turns crimson, so a nearby threat
         /// reads as red accents inside a blue scene instead of flooding the screen.
         /// </summary>
@@ -103,6 +109,7 @@ namespace Yanki.Core
         private DotData[] _dots;
         private int _writeCursor;
         private int _activeDotHighWater;
+        private int _poolOverflows;
 
         private readonly List<PendingHit> _pendingHits = new List<PendingHit>(4096);
         private readonly List<WaveRingVisual> _waveRings = new List<WaveRingVisual>();
@@ -242,6 +249,7 @@ namespace Yanki.Core
             _pendingHits.Clear();
             _writeCursor = 0;
             _activeDotHighWater = 0;
+            _poolOverflows = 0;
             _owlProximity01 = 0f;
 
             for (int i = 0; i < _waveRings.Count; i++)
@@ -438,7 +446,7 @@ namespace Yanki.Core
             for (int i = 0; i < count; i++)
             {
                 Vector3 offset = Random.onUnitSphere * Random.Range(0.08f, radius * 0.5f);
-                _dots[_writeCursor] = new DotData
+                WriteDot(new DotData
                 {
                     active = true,
                     position = worldPos + offset,
@@ -449,8 +457,7 @@ namespace Yanki.Core
                     surface = type,
                     brightness = type == EchoSurfaceType.Treasure ? 1.85f : 1.6f,
                     useCustomColor = false
-                };
-                AdvanceCursor();
+                });
             }
         }
 
@@ -649,7 +656,7 @@ namespace Yanki.Core
 
         private void SpawnCustomDot(Vector3 pos, Color color, float size, float life, float brightness, float now)
         {
-            _dots[_writeCursor] = new DotData
+            WriteDot(new DotData
             {
                 active = true,
                 position = pos,
@@ -659,14 +666,38 @@ namespace Yanki.Core
                 brightness = brightness,
                 customColor = color,
                 useCustomColor = true
-            };
-            AdvanceCursor();
+            });
         }
 
-        private void AdvanceCursor()
+        /// <summary>
+        /// Finds a slot that is free or already expired, scanning forward from the write
+        /// cursor. A live dot is only recycled when every slot is genuinely in use, which
+        /// stops a busy spray or shout from punching holes in dots that are still fading.
+        /// </summary>
+        private int AcquireSlot(float now)
         {
-            _writeCursor = (_writeCursor + 1) % maxDots;
-            if (_activeDotHighWater < maxDots) _activeDotHighWater++;
+            for (int i = 0; i < maxDots; i++)
+            {
+                int idx = (_writeCursor + i) % maxDots;
+                DotData d = _dots[idx];
+                if (!d.active || now - d.birthTime >= d.life)
+                    return idx;
+            }
+
+            _poolOverflows++;
+            return _writeCursor;
+        }
+
+        /// <summary>
+        /// Writes a dot into a reclaimed slot and advances the cursor past it.
+        /// </summary>
+        private void WriteDot(in DotData data)
+        {
+            int slot = AcquireSlot(data.birthTime);
+            _dots[slot] = data;
+            _writeCursor = (slot + 1) % maxDots;
+            if (slot + 1 > _activeDotHighWater)
+                _activeDotHighWater = Mathf.Min(maxDots, slot + 1);
         }
 
         private void SpawnWaveRing(Vector3 origin, float speed, float maxRadius, float redRatio)
@@ -748,7 +779,7 @@ namespace Yanki.Core
                 if (now >= _pendingHits[i].triggerTime)
                 {
                     var h = _pendingHits[i];
-                    _dots[_writeCursor] = new DotData
+                    WriteDot(new DotData
                     {
                         active = true,
                         position = h.position,
@@ -761,8 +792,7 @@ namespace Yanki.Core
                         useCustomColor = h.useCustomColor,
                         customColor = h.customColor,
                         isRedDot = h.isRedDot
-                    };
-                    AdvanceCursor();
+                    });
 
                     int last = _pendingHits.Count - 1;
                     _pendingHits[i] = _pendingHits[last];
