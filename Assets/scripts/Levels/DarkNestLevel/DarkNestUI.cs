@@ -218,7 +218,7 @@ namespace Yanki.Levels.DarkNestLevel
 
         private void BuildHowToPlayPanel(Transform root)
         {
-            _howToPlayPanel = CreateCardPanel(root, "HowToPlayPanel", new Vector2(820, 590));
+            _howToPlayPanel = CreateCardPanel(root, "HowToPlayPanel", new Vector2(820, 640));
             _howToPlayPanel.SetActive(false);
 
             var header = CreateText(_howToPlayPanel.transform, "Header", "NASIL OYNANIR", 38, FontStyle.Bold, IceBlue, TextAnchor.MiddleCenter);
@@ -226,7 +226,7 @@ namespace Yanki.Levels.DarkNestLevel
 
             var divider = CreatePanel(_howToPlayPanel.transform, "Divider", new Color(0.35f, 0.86f, 1.0f, 0.45f));
             divider.GetComponent<Image>().raycastTarget = false;
-            SetRect(divider.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(680, 2), new Vector2(0, -86));
+            SetRect(divider.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(680, 2), new Vector2(0, -112));
 
             AddGuideRow(_howToPlayPanel.transform, "AMAÇ", "1: Orman · 2: Çan Kulesi · 3: Şato · 4: Okyanus parkurundan denize atla, balinadan kaçıp denizaltıya bin!", -130, GoldColor);
             AddGuideRow(_howToPlayPanel.transform, "HAREKET", "WASD : Yürü   ·   Shift : Koş   ·   Space : Zıpla   ·   Fare : Bakış", -202, IceBlue);
