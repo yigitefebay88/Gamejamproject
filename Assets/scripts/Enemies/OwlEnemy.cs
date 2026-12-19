@@ -27,7 +27,7 @@ namespace Yanki.Enemies
         public float patrolSpeed = 4.2f;
         public float chaseSpeed = 5.0f;
         public float minRespawnDistanceFromPlayer = 12f;
-        public float respawnDuration = 5.0f;
+        public float respawnDuration = 12.0f;
         public float playerDetectRadius = 14f;
         public float attackRadius = 2.05f;
         public float redDotMaxRange = 26f;
@@ -75,6 +75,15 @@ namespace Yanki.Enemies
         public void SetCastleBounds(Bounds bounds)
         {
             _castleBounds = bounds;
+        }
+
+        public void ReconfigureArena(Vector3 nestHome, List<Vector3> patrolWaypoints, Bounds bounds)
+        {
+            _nestHome = nestHome;
+            _patrolPoints.Clear();
+            _patrolPoints.AddRange(patrolWaypoints);
+            _castleBounds = bounds;
+            ResetOwl();
         }
 
         public void SetPlayerReference(PlayerController player)
@@ -171,18 +180,21 @@ namespace Yanki.Enemies
 
         private Vector3 FindRandomRespawnPoint(Vector3 playerPos)
         {
-            float spawnY = Mathf.Clamp(_nestHome.y, 2.8f, 4.5f);
+            bool tallArena = _castleBounds.size.y > 10f;
             float minDistSqr = minRespawnDistanceFromPlayer * minRespawnDistanceFromPlayer;
 
             Vector3 fallback = _nestHome;
             float bestDistSqr = -1f;
 
-            // Pick a random unobstructed spot anywhere inside the castle (avoiding right on top of the player)
+            // Pick a random unobstructed spot anywhere inside the arena (avoiding right on top of the player)
             for (int attempt = 0; attempt < 40; attempt++)
             {
                 float x = UnityEngine.Random.Range(_castleBounds.min.x, _castleBounds.max.x);
+                float y = tallArena
+                    ? UnityEngine.Random.Range(_castleBounds.min.y + 2f, _castleBounds.max.y - 2f)
+                    : Mathf.Clamp(_nestHome.y, 2.8f, 4.5f);
                 float z = UnityEngine.Random.Range(_castleBounds.min.z, _castleBounds.max.z);
-                Vector3 candidate = new Vector3(x, spawnY, z);
+                Vector3 candidate = new Vector3(x, y, z);
 
                 float dx = candidate.x - playerPos.x;
                 float dz = candidate.z - playerPos.z;

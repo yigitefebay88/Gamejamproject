@@ -165,7 +165,7 @@ namespace Yanki.Core
             _mesh.uv = _uvs;
             _mesh.colors = _colors;
             _mesh.triangles = _tris;
-            _mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 500f);
+            _mesh.bounds = new Bounds(Vector3.zero, Vector3.one * 2400f);
 
             var mf = GetComponent<MeshFilter>();
             if (mf == null) mf = gameObject.AddComponent<MeshFilter>();
@@ -391,6 +391,32 @@ namespace Yanki.Core
             {
                 Vector3 p = owlCenter + Random.onUnitSphere * Random.Range(0.3f, 2.2f);
                 SpawnCustomDot(p, new Color(0.55f, 1.0f, 0.95f, 1f), baseDotSize * Random.Range(1.1f, 1.9f), Random.Range(0.8f, 1.8f), 2.0f, now);
+            }
+        }
+
+        /// <summary>
+        /// Emits a massive 3D echolocation wave from the giant overhead bell in Chapter 3,
+        /// briefly illuminating the entire vertical tower, ramps, bridges, seals, and owl.
+        /// </summary>
+        public void EmitBellTowerShockwave(Vector3 bellOrigin, float range = 48f)
+        {
+            float now = Time.time;
+            const int rayCount = 1360;
+            const float goldenAngle = 2.39996323f;
+            float jitter = Random.Range(0f, Mathf.PI * 2f);
+            float waveSpeed = 30f;
+
+            for (int i = 0; i < rayCount; i++)
+            {
+                float y = 1f - (i / (float)(rayCount - 1)) * 2f;
+                float r = Mathf.Sqrt(Mathf.Max(0f, 1f - y * y));
+                float theta = goldenAngle * i + jitter;
+
+                Vector3 dir = new Vector3(Mathf.Cos(theta) * r, y, Mathf.Sin(theta) * r);
+                if (Physics.Raycast(bellOrigin, dir, out RaycastHit hit, range, ~0, QueryTriggerInteraction.Ignore))
+                {
+                    QueueHit(hit, now, waveSpeed, dotLifetime * 0.92f, 1.1f, false);
+                }
             }
         }
 

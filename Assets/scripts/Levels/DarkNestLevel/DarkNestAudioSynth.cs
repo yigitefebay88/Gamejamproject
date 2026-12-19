@@ -33,6 +33,8 @@ namespace Yanki.Levels.DarkNestLevel
         private AudioClip _rockCrackClip;
         private AudioClip _windFallClip;
         private AudioClip _landingThudClip;
+        private AudioClip _giantBellClip;
+        private AudioClip _chainBreakClip;
         private AudioClip _ambienceClip;
         private AudioClip _tensionClip;
 
@@ -59,6 +61,8 @@ namespace Yanki.Levels.DarkNestLevel
             _rockCrackClip = BuildRockCrackClip("RockCrack", 0.85f);
             _windFallClip = BuildWindFallClip("WindFall", 2.2f);
             _landingThudClip = BuildThudClip("LandingThud", 0.52f);
+            _giantBellClip = BuildGiantBellClip("GiantBell", 3.6f);
+            _chainBreakClip = BuildRockCrackClip("ChainBreak", 0.62f);
             _victoryChord = BuildChimeClip("VictoryChord", 1.9f, new[] { 261.63f, 329.63f, 392f, 523.25f, 659.25f });
             _ambienceClip = BuildAmbienceClip("DarkAmbience", 6.0f);
             _tensionClip = BuildTensionLoopClip("TensionLoop", 2.0f);
@@ -226,6 +230,23 @@ namespace Yanki.Levels.DarkNestLevel
             _sfxSource.PlayOneShot(_landingThudClip, 0.88f);
         }
 
+        public void PlayGiantBellToll()
+        {
+            if (IsMuted) return;
+            _echoSource.panStereo = 0f;
+            _echoSource.pitch = Random.Range(0.97f, 1.03f);
+            _echoSource.PlayOneShot(_giantBellClip, 0.82f);
+        }
+
+        public void PlayChainBreak()
+        {
+            if (IsMuted) return;
+            _sfxSource.panStereo = 0f;
+            _sfxSource.pitch = 1.38f;
+            _sfxSource.PlayOneShot(_chainBreakClip, 0.85f);
+            _echoSource.PlayOneShot(_treasureChime, 0.55f);
+        }
+
         private AudioClip BuildVocalShoutClip(string name, float duration, float fStart, float fPeak, float fEnd, float amp)
         {
             int samples = Mathf.CeilToInt(duration * SampleRate);
@@ -391,6 +412,33 @@ namespace Yanki.Levels.DarkNestLevel
                 float thud = Mathf.Exp(-Mathf.Pow((t - 0.92f) / 0.032f, 2f)) * Mathf.Sin(t * Mathf.PI * 2f * 78f) * 0.65f;
                 float env = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / 0.08f)) * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((1f - t) / 0.12f));
                 data[i] = Mathf.Clamp((scrape * 0.55f + metallic * 0.55f) * env + thud, -0.95f, 0.95f);
+            }
+
+            var clip = AudioClip.Create(name, samples, 1, SampleRate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private AudioClip BuildGiantBellClip(string name, float duration)
+        {
+            int samples = Mathf.CeilToInt(duration * SampleRate);
+            float[] data = new float[samples];
+            float[] freqs = { 130.81f, 196.00f, 261.63f, 311.13f, 523.25f };
+            float[] amps =  { 0.45f,   0.26f,   0.22f,   0.14f,   0.09f };
+            float[] phases = new float[freqs.Length];
+
+            for (int i = 0; i < samples; i++)
+            {
+                float t = i / (float)(samples - 1);
+                float strike = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / 0.015f));
+                float sum = 0f;
+                for (int k = 0; k < freqs.Length; k++)
+                {
+                    phases[k] += 2f * Mathf.PI * freqs[k] / SampleRate;
+                    float decay = Mathf.Exp(-t * (1.1f + k * 0.55f));
+                    sum += Mathf.Sin(phases[k]) * amps[k] * decay;
+                }
+                data[i] = Mathf.Clamp(sum * strike * 0.92f, -0.95f, 0.95f);
             }
 
             var clip = AudioClip.Create(name, samples, 1, SampleRate, false);

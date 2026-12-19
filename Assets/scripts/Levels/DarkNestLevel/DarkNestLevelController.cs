@@ -42,6 +42,7 @@ namespace Yanki.Levels.DarkNestLevel
         private DarkForestMapBuilder _forest;
         private Light _forestMoonLight;
         private DarkNestMapBuilder _map;
+        private BellTowerMapBuilder _tower;
         private PlayerController _player;
         private OwlEnemy _owl;
         private DarkNestAudioSynth _audio;
@@ -55,6 +56,8 @@ namespace Yanki.Levels.DarkNestLevel
         private float _forestBeaconTimer;
         private bool _forestOwlShadowTriggered;
         private float _forestOwlShadowTimer;
+        private int _brokenSealsCount;
+        private float _towerBellTimer;
         private Coroutine _transitionRoutine;
 
         private int _stolenCount;
@@ -145,6 +148,12 @@ namespace Yanki.Levels.DarkNestLevel
             _map = mapGo.AddComponent<DarkNestMapBuilder>();
             _map.Build(blackOccluderMaterial, waveRingMaterial);
 
+            // Chapter 3: Pitch-Black Bell Tower Map (isolated offset)
+            var towerGo = new GameObject("BellTowerMap");
+            towerGo.transform.SetParent(transform, false);
+            _tower = towerGo.AddComponent<BellTowerMapBuilder>();
+            _tower.Build(blackOccluderMaterial, waveRingMaterial);
+
             // Owl Enemy (Prince Owl of the castle)
             var owlGo = new GameObject("OwlEnemy");
             owlGo.transform.SetParent(transform, false);
@@ -155,7 +164,7 @@ namespace Yanki.Levels.DarkNestLevel
             _owl.OnOwlScreechRetreat += () =>
             {
                 _audio.PlayOwlRetreatScreech();
-                _ui?.ShowToast("Prens Baykuş uzaklaştırıldı! (5 sn)", new Color(0.45f, 1.0f, 0.88f, 1f), 2.4f);
+                _ui?.ShowToast("Prens Baykuş uzaklaştırıldı! (12 sn)", new Color(0.45f, 1.0f, 0.88f, 1f), 2.4f);
             };
             _owl.OnOwlRespawned += () =>
             {
@@ -356,7 +365,7 @@ namespace Yanki.Levels.DarkNestLevel
             _map.ExitZone.SetUnlocked(false);
             _map.CodeGate?.ResetGate();
             _player.PlaceAt(_map.PlayerSpawnPosition, _map.PlayerSpawnYaw);
-            _owl.ResetOwl();
+            _owl.ReconfigureArena(_map.OwlHomePosition, _map.OwlPatrolWaypoints, _map.CastleInteriorBounds);
             _owl.SetActive(false);
             _player.EcholocationDotsEnabled = true;
             _player.SprayEnabled = true;
@@ -364,6 +373,7 @@ namespace Yanki.Levels.DarkNestLevel
             _player.SetControlEnabled(true);
 
             State = LevelState.Playing;
+            _ui.SetInteractPromptText("[E] ŞİFRE KONSOLUNU AÇ");
             _ui.SetChapterHudMode(false);
             _ui.SetState(State);
             _player.TriggerWelcomeShout();
@@ -376,6 +386,46 @@ namespace Yanki.Levels.DarkNestLevel
             {
                 _ui.SetBlackFade(0f);
             }
+        }
+
+        public void StartTowerChapter()
+        {
+            StartTowerChapterInternal(false);
+        }
+
+        private void StartTowerChapterInternal(bool fromCastle)
+        {
+            if (!fromCastle)
+                StopActiveTransition();
+            _currentChapter = 3;
+            ApplyCastlePitchBlackAtmosphere();
+            _sonar.ClearAllDots();
+            _tower?.ResetTower();
+            _brokenSealsCount = 0;
+            _towerBellTimer = 2.2f;
+            _exitUnlocked = false;
+            if (!fromCastle) _elapsed = 0f;
+            _isNewRecord = false;
+
+            _player.PlaceAt(_tower.PlayerSpawnPosition, _tower.PlayerSpawnYaw);
+            _owl.ReconfigureArena(_tower.OwlHomePosition, _tower.OwlPatrolWaypoints, _tower.TowerInteriorBounds);
+            _owl.SetActive(true);
+            _player.EcholocationDotsEnabled = true;
+            _player.SprayEnabled = true;
+            _player.SetSprayVisible(true);
+            _player.SetControlEnabled(true);
+
+            State = LevelState.Playing;
+            _ui.SetInteractPromptText("[E] ZİNCİR MÜHRÜNÜ KIR");
+            _ui.SetChapterHudMode(false);
+            _ui.SetTowerHudMode(0, _tower.Seals.Count);
+            _ui.SetState(State);
+            _player.TriggerWelcomeShout();
+
+            if (fromCastle)
+                _ui.ShowToast("Şatodan çıktın! Çan Kulesi'nden yüzeye tırman!", new Color(0.45f, 1.0f, 0.88f, 1f), 3.6f);
+            else
+                _ui.SetBlackFade(0f);
         }
 
         public void ReturnToMainMenu()
@@ -497,8 +547,10 @@ namespace Yanki.Levels.DarkNestLevel
             _audio.SetThreatIntensity(0f);
             if (_currentChapter == 1)
                 StartForestChapter();
-            else
+            else if (_currentChapter == 2)
                 StartCastleChapterInternal(false);
+            else
+                StartTowerChapterInternal(false);
         }
 
         public void OpenCodeKeypad()
@@ -650,6 +702,11 @@ namespace Yanki.Levels.DarkNestLevel
             if (_currentChapter == 1)
             {
                 UpdateForestChapter();
+                return;
+            }
+            if (_currentChapter == 3)
+            {
+                UpdateTowerChapter();
                 return;
             }
 
@@ -909,8 +966,145 @@ namespace Yanki.Levels.DarkNestLevel
 
             if (_exitUnlocked && Vector3.Distance(_player.transform.position, _map.ExitPosition) <= 4.2f)
             {
-                HandleVictory();
+                _transitionRoutine = StartCoroutine(TransitionToTowerRoutine());
             }
+        }
+
+        private IEnumerator TransitionToTowerRoutine()
+        {
+            State = LevelState.FallingTransition;
+            _player.SetControlEnabled(false);
+            _owl.SetActive(false);
+            _audio.PlayExitUnlocked();
+
+            float fadeOut = 0.65f;
+            float t = 0f;
+            while (t < fadeOut)
+            {
+                t += Time.deltaTime;
+                _ui.SetBlackFade(Mathf.Clamp01(t / fadeOut));
+                yield return null;
+            }
+
+            _ui.SetBlackFade(1f);
+            yield return new WaitForSeconds(0.25f);
+
+            StartTowerChapterInternal(true);
+
+            float fadeIn = 0.50f;
+            float f = 0f;
+            while (f < fadeIn)
+            {
+                f += Time.deltaTime;
+                _ui.SetBlackFade(1f - Mathf.Clamp01(f / fadeIn));
+                yield return null;
+            }
+
+            _ui.SetBlackFade(0f);
+            _transitionRoutine = null;
+        }
+
+        private void UpdateTowerChapter()
+        {
+            _audio.SetThreatIntensity(_sonar.ThreatBlend01);
+
+            // Periodic Giant Overhead Bell: tolls every 17s, illuminating the vertical tower
+            _towerBellTimer -= Time.deltaTime;
+            if (_towerBellTimer <= 0f)
+            {
+                _towerBellTimer = 17f;
+                _audio.PlayGiantBellToll();
+                _sonar.EmitBellTowerShockwave(_tower.BellPosition, 50f);
+                _owl.HearShout(_player.transform.position, 42f);
+                _ui.ShowToast("Dev çan çaldı! Kule aydınlandı!", new Color(0.55f, 0.94f, 1.0f, 1f), 2.1f);
+            }
+
+            // Check nearest unbroken Chain Seal
+            BellChainSeal nearestSeal = null;
+            float nearestDist = float.MaxValue;
+            for (int i = 0; i < _tower.Seals.Count; i++)
+            {
+                var seal = _tower.Seals[i];
+                if (seal.isBroken) continue;
+                float d = Vector3.Distance(_player.transform.position + Vector3.up * 0.9f, seal.position);
+                if (d < nearestDist)
+                {
+                    nearestDist = d;
+                    nearestSeal = seal;
+                }
+            }
+
+            bool nearSeal = nearestSeal != null && nearestDist <= 3.6f;
+            var kb = Keyboard.current;
+            if (nearSeal && kb != null && kb.eKey.wasPressedThisFrame)
+            {
+                nearestSeal.isBroken = true;
+                if (nearestSeal.root != null) nearestSeal.root.SetActive(false);
+                _brokenSealsCount++;
+                _audio.PlayChainBreak();
+                _sonar.EmitPassiveMarker(nearestSeal.position, EchoSurfaceType.Treasure, 36, 1.8f, 1.6f);
+                _owl.AlertFromTreasureStolen(_player.transform.position);
+
+                if (_brokenSealsCount >= _tower.Seals.Count)
+                {
+                    _exitUnlocked = true;
+                    _tower.ExitZone.SetUnlocked(true);
+                    _audio.PlayExitUnlocked();
+                    _ui.ShowToast("Tüm mühürler kırıldı! Zirvedeki çıkışa koş!", new Color(0.42f, 1.0f, 0.84f, 1f), 3.4f);
+                }
+                else
+                {
+                    _ui.ShowToast($"{nearestSeal.label} kırıldı! ({_brokenSealsCount}/{_tower.Seals.Count})", new Color(1.0f, 0.86f, 0.30f, 1f), 2.2f);
+                }
+            }
+
+            // Check if player reached the summit surface exit
+            if (_exitUnlocked && Vector3.Distance(_player.transform.position, _tower.ExitPosition) <= 3.8f)
+            {
+                HandleVictory();
+                return;
+            }
+
+            // Guide arrow points to Summit Exit when unlocked, or next unbroken Chain Seal
+            bool showGuide = false;
+            float arrowDeg = 0f;
+            string arrowLbl = "";
+            if (_exitUnlocked)
+            {
+                showGuide = true;
+                ComputeGuideArrow(_tower.ExitPosition, "YÜZEY ÇIKIŞI", out arrowDeg, out arrowLbl);
+            }
+            else if (nearestSeal != null)
+            {
+                showGuide = true;
+                ComputeGuideArrow(nearestSeal.position, "MÜHÜR", out arrowDeg, out arrowLbl);
+            }
+
+            string mission = _exitUnlocked
+                ? "BÖLÜM 3/3: Zirvedeki yüzey çıkış kapısından kaç!"
+                : $"BÖLÜM 3/3: Kuleye tırman ve 3 zincir mührünü kır ({_brokenSealsCount}/3)";
+
+            _ui.UpdateHud(
+                mission,
+                _brokenSealsCount,
+                _tower.Seals.Count,
+                _tower.Seals.Count,
+                _exitUnlocked,
+                nearSeal,
+                showGuide,
+                arrowDeg,
+                arrowLbl,
+                _player.Health,
+                _player.maxHealth,
+                _player.LastEchoDistance,
+                _sonar.ThreatBlend01,
+                _player.ShoutReady01,
+                _player.BurstReady01,
+                _player.SprayCharge01,
+                _audio.IsMuted,
+                _player.HasMoved && _player.HasShouted
+            );
+            _ui.SetTowerHudMode(_brokenSealsCount, _tower.Seals.Count);
         }
     }
 }
