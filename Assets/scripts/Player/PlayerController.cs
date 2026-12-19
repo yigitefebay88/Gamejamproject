@@ -167,6 +167,7 @@ namespace Yanki.Player
                 _cam.transform.up
             );
             if (r.hitAnything) LastEchoDistance = r.closestDistance;
+            ShoutsEmitted++;
             OnShoutEmitted?.Invoke(r);
         }
 

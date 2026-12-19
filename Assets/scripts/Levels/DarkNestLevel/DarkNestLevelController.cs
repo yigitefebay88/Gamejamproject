@@ -440,15 +440,26 @@ namespace Yanki.Levels.DarkNestLevel
             _owl.SetActive(false);
             _player.PlaceAt(_forest.PlayerSpawnPosition, _forest.PlayerSpawnYaw);
             _player.EcholocationDotsEnabled = false;
-            _player.SprayEnabled = true;
-            _player.SetSprayVisible(true);
+            _player.SprayEnabled = false;
+            _player.SetSprayVisible(false);
             _player.SetControlEnabled(true);
 
             State = LevelState.Playing;
             _ui.SetBlackFade(0f);
             _ui.SetChapterHudMode(true);
-            _ui.SetSprayHudVisible(true);
+            _ui.SetSprayHudVisible(false);
             _ui.SetState(State);
+        }
+
+        /// <summary>
+        /// Chapter 1 hands out the spray only inside the training areas (practice corner and duel
+        /// arena); chapter 2 onwards keeps it for the whole level.
+        /// </summary>
+        private void SetSprayAvailable(bool available)
+        {
+            _player.SprayEnabled = available;
+            _player.SetSprayVisible(available);
+            _ui.SetSprayHudVisible(available);
         }
 
         /// <summary>
@@ -565,6 +576,7 @@ namespace Yanki.Levels.DarkNestLevel
             State = LevelState.Playing;
             _ui.SetInteractPromptText("[E] ZİNCİR MÜHRÜNÜ KIR");
             _ui.SetChapterHudMode(false);
+            _ui.SetSprayHudVisible(true);
             _ui.SetTowerHudMode(0, _tower.Seals.Count);
             _ui.SetState(State);
             _player.TriggerWelcomeShout();
@@ -610,6 +622,7 @@ namespace Yanki.Levels.DarkNestLevel
             State = LevelState.Playing;
             _ui.SetInteractPromptText("");
             _ui.SetChapterHudMode(false);
+            _ui.SetSprayHudVisible(false);
             _ui.SetOceanParkourHudMode();
             _ui.SetState(State);
 
@@ -1038,6 +1051,9 @@ namespace Yanki.Levels.DarkNestLevel
                 if (!_practiceCornerEntered)
                 {
                     _practiceCornerEntered = true;
+                    _practiceTargetHit.Clear();
+                    _practiceSprayCooldown = 0f;
+                    SetSprayAvailable(true);
                     _audio.PlayBeaconIgnite();
                     _ui.ShowToast("ALIŞTIRMA KÖŞESİ — F: ileri yankı · Q: 360° geniş yankı · Sol Tık: sprey (hedeflere nişan al)", new Color(0.45f, 1.0f, 0.88f, 1f), 4.5f);
                 }
@@ -1052,6 +1068,13 @@ namespace Yanki.Levels.DarkNestLevel
                 }
 
                 UpdatePracticeSpray();
+            }
+            else if (_practiceCornerEntered)
+            {
+                _practiceCornerEntered = false;
+                _practiceTargetHit.Clear();
+                _practiceSprayCooldown = 0f;
+                if (!_duelActive) SetSprayAvailable(false);
             }
 
             UpdateDuelArena(flatPlayerPos);
@@ -1169,6 +1192,7 @@ namespace Yanki.Levels.DarkNestLevel
                 _sprayTutorialStep = _player.HasSprayed ? 2 : 1;
                 _sprayTutorialRepelled = false;
                 _sprayTutorialTimer = 0f;
+                SetSprayAvailable(true);
                 _audio.PlayOwlAlert();
                 _ui.ShowToast("PVP DENEME ALANI — Prens Baykuş ile düello! Yenilirsen arenada yeniden doğarsın.", new Color(1.0f, 0.38f, 0.30f, 1f), 4.5f);
                 _ui.ShowToast("SPREY EĞİTİMİ 1/3 — Sol tıkı basılı tut, sprey ileri doğru koni yayar.", new Color(0.45f, 1.0f, 0.88f, 1f), 5.0f);
@@ -1180,6 +1204,7 @@ namespace Yanki.Levels.DarkNestLevel
                 _sprayTutorialRepelled = false;
                 _owl.SetActive(false);
                 _owl.ReconfigureArena(_map.OwlHomePosition, _map.OwlPatrolWaypoints, _map.CastleInteriorBounds);
+                if (!_practiceCornerEntered) SetSprayAvailable(false);
                 _ui.ShowToast("Düellodan ayrıldın. Alıştırma köşesi batıda.", new Color(0.45f, 1.0f, 0.88f, 1f), 2.4f);
             }
             else if (inside)
@@ -1233,7 +1258,7 @@ namespace Yanki.Levels.DarkNestLevel
         {
             _duelDefeats++;
             Vector3 respawn = _forest.DuelArenaCenter + new Vector3(0f, 0.08f, -5.2f);
-            _player.PlaceAt(respawn, 0f);
+            _player.PlaceAt(respawn, 0f, false);
             _player.SetControlEnabled(true);
             _owl.ReconfigureArena(_forest.DuelOwlHome, new List<Vector3>(_forest.DuelOwlWaypoints), _forest.DuelArenaBounds);
             _audio.PlayDamage();
