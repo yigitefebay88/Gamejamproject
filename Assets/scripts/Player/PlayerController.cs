@@ -381,14 +381,19 @@ namespace Yanki.Player
             ShoutsEmitted++;
             HasShouted = true;
 
-            PulseReport r = SonarDotSystem.Instance.EmitShoutPulse(
-                _cam.transform.position,
-                _cam.transform.forward,
-                _cam.transform.right,
-                _cam.transform.up
-            );
-            if (r.hitAnything) LastEchoDistance = r.closestDistance;
-            OnShoutEmitted?.Invoke(r);
+            // Sonar may not exist yet (or may have been torn down on scene reload);
+            // the shout still counts and still alerts the owl, it just draws no dots.
+            if (SonarDotSystem.Instance != null)
+            {
+                PulseReport r = SonarDotSystem.Instance.EmitShoutPulse(
+                    _cam.transform.position,
+                    _cam.transform.forward,
+                    _cam.transform.right,
+                    _cam.transform.up
+                );
+                if (r.hitAnything) LastEchoDistance = r.closestDistance;
+                OnShoutEmitted?.Invoke(r);
+            }
 
             // Alert owl if player shouted nearby
             _owl?.HearShout(transform.position, 34f);
@@ -400,12 +405,15 @@ namespace Yanki.Player
             ShoutsEmitted++;
             HasShouted = true;
 
-            PulseReport r = SonarDotSystem.Instance.EmitWideBurst(
-                _cam.transform.position,
-                _cam.transform.right
-            );
-            if (r.hitAnything) LastEchoDistance = r.closestDistance;
-            OnWideBurstEmitted?.Invoke(r);
+            if (SonarDotSystem.Instance != null)
+            {
+                PulseReport r = SonarDotSystem.Instance.EmitWideBurst(
+                    _cam.transform.position,
+                    _cam.transform.right
+                );
+                if (r.hitAnything) LastEchoDistance = r.closestDistance;
+                OnWideBurstEmitted?.Invoke(r);
+            }
 
             _owl?.HearShout(transform.position, 38f);
         }
