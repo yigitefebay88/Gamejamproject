@@ -1293,7 +1293,7 @@ namespace Yanki.Levels.DarkNestLevel
             string arrowLbl;
             ComputeGuideArrow(_ocean.SubmarinePosition, "DENİZALTI", out arrowDeg, out arrowLbl);
 
-            float whaleDist = _whale != null ? _whale.DistanceToPlayer : 99f;
+            float whaleDist = _whale != null ? _whale.DistanceToBody : 99f;
             string mission = whaleDist < 14f
                 ? "BALİNA ÇOK YAKIN! Engellerden kaçıp DENİZALTIYA yüz!"
                 : "BÖLÜM 4/4: Balinadan kaç, engelleri aş ve DENİZALTIYA ulaş!";

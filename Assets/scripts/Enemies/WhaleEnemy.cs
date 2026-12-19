@@ -16,9 +16,14 @@ namespace Yanki.Enemies
         public float baseChaseSpeed = 6.2f;
         public float catchupSpeed = 9.4f;
         public float catchupDistance = 24f;
-        public float biteRadius = 3.2f;
         public float minY = -10.5f;
         public float maxY = -1.5f;
+
+        [Header("Bite (body-relative)")]
+        public float mouthOffset = 6.6f;
+        public float tailOffset = -5.2f;
+        public float biteRadius = 2.6f;
+        public float bodyBiteRadius = 2.2f;
 
         [Header("Body Clearance")]
         public float bodyRadius = 1.9f;
@@ -37,7 +42,10 @@ namespace Yanki.Enemies
 
         public bool IsActive { get; private set; }
         public float DistanceToPlayer { get; private set; } = 999f;
+        public float DistanceToMouth { get; private set; } = 999f;
+        public float DistanceToBody { get; private set; } = 999f;
         public Vector3 CenterPosition => transform.position;
+        public Vector3 MouthPosition => transform.position + transform.forward * mouthOffset;
 
         public event Action OnWhaleBite;
 
@@ -76,6 +84,8 @@ namespace Yanki.Enemies
             _pingTimer = 0.8f;
             _steerDir = startRot * Vector3.forward;
             DistanceToPlayer = _player != null ? Vector3.Distance(transform.position, _player.transform.position) : 999f;
+            DistanceToMouth = DistanceToPlayer;
+            DistanceToBody = DistanceToPlayer;
             SetActive(true);
         }
 
@@ -588,6 +598,13 @@ namespace Yanki.Enemies
             Vector3 toPlayer = target - transform.position;
             DistanceToPlayer = toPlayer.magnitude;
 
+            // Bite geometry is measured against the actual body, not the pivot:
+            // the jaw sits mouthOffset ahead of the centre and the hull runs back to tailOffset.
+            Vector3 mouth = MouthPosition;
+            Vector3 tail = transform.position + transform.forward * tailOffset;
+            DistanceToMouth = Vector3.Distance(mouth, target);
+            DistanceToBody = DistanceToSegment(target, tail, mouth);
+
             float tCatch = Mathf.Clamp01((DistanceToPlayer - 8f) / Mathf.Max(1f, catchupDistance));
             float speed = Mathf.Lerp(baseChaseSpeed, catchupSpeed, tCatch);
 
@@ -607,20 +624,22 @@ namespace Yanki.Enemies
                 transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, 1f - Mathf.Exp(-3.4f * dt));
             }
 
-            // Red sonar threat ramps up as whale closes in
-            float proximity01 = 1f - Mathf.Clamp01((DistanceToPlayer - 5f) / 22f);
+            // Red sonar threat ramps up as the whale's hull closes in
+            float proximity01 = 1f - Mathf.Clamp01((DistanceToBody - 5f) / 22f);
             SonarDotSystem.Instance?.SetOwlProximity(proximity01);
 
             // Periodic crimson sonar pulse around the whale so players feel it behind them
             _pingTimer -= dt;
             if (_pingTimer <= 0f)
             {
-                _pingTimer = DistanceToPlayer < 12f ? 0.9f : 1.7f;
+                _pingTimer = DistanceToBody < 12f ? 0.9f : 1.7f;
                 SonarDotSystem.Instance?.EmitPassiveMarker(transform.position + transform.forward * 2.5f, EchoSurfaceType.Owl, 20, 3.0f, 1.0f);
             }
 
-            // Bite / ram damage check
-            if (DistanceToPlayer <= biteRadius && _biteCooldown <= 0f)
+            // Bite / ram damage check: jaw contact or hull contact, both body-relative
+            bool jawContact = DistanceToMouth <= biteRadius;
+            bool hullContact = DistanceToBody <= bodyBiteRadius;
+            if ((jawContact || hullContact) && _biteCooldown <= 0f)
             {
                 _biteCooldown = 2.0f;
                 _player.TakeDamageFromOwl(transform.position);
@@ -633,6 +652,19 @@ namespace Yanki.Enemies
                     transform.position = ClampToArena(transform.position + back * 7.5f);
                 }
             }
+        }
+
+        /// <summary>
+        /// Shortest distance from a point to a line segment, used to measure how close the
+        /// player is to the whale's hull between its tail stock and its jaw.
+        /// </summary>
+        private static float DistanceToSegment(Vector3 point, Vector3 a, Vector3 b)
+        {
+            Vector3 ab = b - a;
+            float lenSq = ab.sqrMagnitude;
+            if (lenSq < 1e-6f) return Vector3.Distance(point, a);
+            float t = Mathf.Clamp01(Vector3.Dot(point - a, ab) / lenSq);
+            return Vector3.Distance(point, a + ab * t);
         }
 
         /// <summary>
