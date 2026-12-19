@@ -21,8 +21,18 @@ namespace Yanki.Levels.DarkNestLevel
         public Vector3 OwlShadowStart { get; private set; }
         public Vector3 OwlShadowEnd { get; private set; }
 
-        private GameObject _crackedFloor;
-        private readonly List<GameObject> _crackedShards = new List<GameObject>();
+        private struct CrackedSlabState
+        {
+            public Transform tr;
+            public Collider col;
+            public Vector3 restPos;
+            public Quaternion restRot;
+            public Vector3 velocity;
+            public Vector3 angularVel;
+        }
+
+        private readonly List<CrackedSlabState> _crackedSlabs = new List<CrackedSlabState>();
+        private bool _isCollapsing;
 
         private Material _grassMat;
         private Material _barkMat;
@@ -30,6 +40,7 @@ namespace Yanki.Levels.DarkNestLevel
         private Material _foliageDarkMat;
         private Material _stoneMat;
         private Material _crackedStoneMat;
+        private Material _shaftDarkMat;
 
         public void Build()
         {
@@ -38,8 +49,14 @@ namespace Yanki.Levels.DarkNestLevel
 
             Vector3 o = ForestOrigin;
 
-            // Ground & perimeter ridge bounds (X in [-36, 36], Z in [-52, 52] relative to ForestOrigin)
-            CreateBox(transform, "ForestFloor", o + new Vector3(0f, -0.5f, 0f), new Vector3(84f, 1f, 112f), _grassMat, EchoSurfaceType.Environment, 0.92f);
+            // Ground split into 4 segments around the 7.6 x 7.6m well shaft at (0, 0, 34)
+            // South floor: z in [-56, 30.2], width 84
+            CreateBox(transform, "ForestFloor_S", o + new Vector3(0f, -0.5f, -12.9f), new Vector3(84f, 1f, 86.2f), _grassMat, EchoSurfaceType.Environment, 0.92f);
+            // North floor: z in [37.8, 56], width 84
+            CreateBox(transform, "ForestFloor_N", o + new Vector3(0f, -0.5f, 46.9f), new Vector3(84f, 1f, 18.2f), _grassMat, EchoSurfaceType.Environment, 0.92f);
+            // West & East strips beside the shaft: z in [30.2, 37.8]
+            CreateBox(transform, "ForestFloor_W", o + new Vector3(-22.9f, -0.5f, 34f), new Vector3(38.2f, 1f, 7.6f), _grassMat, EchoSurfaceType.Environment, 0.92f);
+            CreateBox(transform, "ForestFloor_E", o + new Vector3(22.9f, -0.5f, 34f), new Vector3(38.2f, 1f, 7.6f), _grassMat, EchoSurfaceType.Environment, 0.92f);
 
             CreateBox(transform, "ForestBound_W", o + new Vector3(-37f, 6f, 0f), new Vector3(2f, 14f, 112f), _barkMat, EchoSurfaceType.Environment, 0.85f);
             CreateBox(transform, "ForestBound_E", o + new Vector3(37f, 6f, 0f), new Vector3(2f, 14f, 112f), _barkMat, EchoSurfaceType.Environment, 0.85f);
@@ -73,6 +90,7 @@ namespace Yanki.Levels.DarkNestLevel
             _foliageDarkMat = CreateLitMat("Forest_FoliageDark", lit, new Color(0.08f, 0.22f, 0.10f, 1f), 0.12f);
             _stoneMat = CreateLitMat("Forest_Stone", lit, new Color(0.36f, 0.38f, 0.42f, 1f), 0.22f);
             _crackedStoneMat = CreateLitMat("Forest_CrackedStone", lit, new Color(0.22f, 0.23f, 0.27f, 1f), 0.18f);
+            _shaftDarkMat = CreateLitMat("Forest_ShaftDark", lit, new Color(0.08f, 0.09f, 0.11f, 1f), 0.08f);
         }
 
         private static Material CreateLitMat(string name, Shader shader, Color color, float smoothness)
@@ -92,27 +110,61 @@ namespace Yanki.Levels.DarkNestLevel
                 if (Application.isPlaying) Destroy(child);
                 else DestroyImmediate(child);
             }
-            _crackedShards.Clear();
-            _crackedFloor = null;
+            _crackedSlabs.Clear();
+            _isCollapsing = false;
         }
 
         public void TriggerFloorCollapse()
         {
-            if (_crackedFloor != null) _crackedFloor.SetActive(false);
-            for (int i = 0; i < _crackedShards.Count; i++)
+            _isCollapsing = true;
+            for (int i = 0; i < _crackedSlabs.Count; i++)
             {
-                if (_crackedShards[i] != null)
-                    _crackedShards[i].SetActive(false);
+                var s = _crackedSlabs[i];
+                if (s.col != null) s.col.enabled = false;
+                s.velocity = new Vector3(
+                    (i % 2 == 0 ? -1f : 1f) * (0.4f + (i % 3) * 0.25f),
+                    -1.8f - (i % 4) * 0.6f,
+                    ((i % 3) - 1) * 0.4f
+                );
+                s.angularVel = new Vector3(
+                    55f + (i * 19f) % 45f,
+                    25f * (i % 2 == 0 ? 1f : -1f),
+                    -40f - (i * 17f) % 35f
+                );
+                _crackedSlabs[i] = s;
             }
         }
 
         public void ResetForest()
         {
-            if (_crackedFloor != null) _crackedFloor.SetActive(true);
-            for (int i = 0; i < _crackedShards.Count; i++)
+            _isCollapsing = false;
+            for (int i = 0; i < _crackedSlabs.Count; i++)
             {
-                if (_crackedShards[i] != null)
-                    _crackedShards[i].SetActive(true);
+                var s = _crackedSlabs[i];
+                if (s.tr != null)
+                {
+                    s.tr.position = s.restPos;
+                    s.tr.rotation = s.restRot;
+                    s.tr.gameObject.SetActive(true);
+                }
+                if (s.col != null) s.col.enabled = true;
+                s.velocity = Vector3.zero;
+            }
+        }
+
+        private void Update()
+        {
+            if (!_isCollapsing) return;
+
+            float dt = Time.deltaTime;
+            for (int i = 0; i < _crackedSlabs.Count; i++)
+            {
+                var s = _crackedSlabs[i];
+                if (s.tr == null) continue;
+                s.velocity += Vector3.down * (19.5f * dt);
+                s.tr.position += s.velocity * dt;
+                s.tr.Rotate(s.angularVel * dt, Space.Self);
+                _crackedSlabs[i] = s;
             }
         }
 
@@ -768,35 +820,127 @@ namespace Yanki.Levels.DarkNestLevel
 
             Vector3 wellCenter = o + new Vector3(0f, 0f, 34f);
 
-            CreateCylinder(ruin.transform, "RuinPillar_L", wellCenter + new Vector3(-4.4f, 3.8f, -2.5f), 0.78f, 7.6f, _stoneMat, EchoSurfaceType.Nest, 1.25f);
-            CreateCylinder(ruin.transform, "RuinPillar_R", wellCenter + new Vector3(4.4f, 3.8f, -2.5f), 0.78f, 7.6f, _stoneMat, EchoSurfaceType.Nest, 1.25f);
+            // 1. Deep subterranean stone well shaft walls extending 20m downward for realistic fall depth
+            for (int ring = 0; ring < 7; ring++)
+            {
+                float ry = -1.4f - ring * 2.7f;
+                Material ringMat = ring < 2 ? _crackedStoneMat : _shaftDarkMat;
+                int segs = 10;
+                for (int s = 0; s < segs; s++)
+                {
+                    float ang = (s / (float)segs) * Mathf.PI * 2f + ring * 0.2f;
+                    Vector3 sPos = wellCenter + new Vector3(Mathf.Cos(ang) * 4.15f, ry, Mathf.Sin(ang) * 4.15f);
+                    var block = CreateJaggedBoulder(ruin.transform, $"ShaftStone_{ring}_{s}", sPos, new Vector3(2.8f, 3.0f, 1.4f), ring * 31 + s * 17, ringMat);
+                    block.transform.localRotation = Quaternion.Euler(0f, -ang * Mathf.Rad2Deg + 90f, 0f);
+                }
+            }
 
-            var archL = CreateBox(ruin.transform, "RuinArch_L", wellCenter + new Vector3(-2.3f, 7.3f, -2.5f), new Vector3(4.6f, 1.0f, 1.3f), _stoneMat, EchoSurfaceType.Nest, 1.28f);
-            archL.transform.localRotation = Quaternion.Euler(0f, 0f, 16f);
-            var archR = CreateBox(ruin.transform, "RuinArch_R", wellCenter + new Vector3(2.4f, 7.1f, -2.5f), new Vector3(4.2f, 1.0f, 1.3f), _stoneMat, EchoSurfaceType.Nest, 1.28f);
-            archR.transform.localRotation = Quaternion.Euler(0f, 0f, -18f);
+            // 2. Ancient weathered stone arch pillars built from stacked stone drums & capitals
+            float[] archXs = { -4.4f, 4.4f };
+            for (int side = 0; side < archXs.Length; side++)
+            {
+                float px = archXs[side];
+                Vector3 pBase = wellCenter + new Vector3(px, 0f, -2.5f);
 
-            int segments = 12;
+                // Stepped square plinth
+                CreateJaggedBoulder(ruin.transform, $"PillarPlinth_{side}", pBase + new Vector3(0f, 0.35f, 0f), new Vector3(2.3f, 0.9f, 2.3f), 501 + side, _crackedStoneMat);
+
+                // 5 stacked weathered stone drums
+                for (int d = 0; d < 5; d++)
+                {
+                    float dy = 1.3f + d * 1.25f;
+                    float jitterX = Mathf.Sin(d * 2.1f + side) * 0.06f;
+                    var drum = CreateJaggedBoulder(ruin.transform, $"PillarDrum_{side}_{d}",
+                        pBase + new Vector3(jitterX, dy, 0f),
+                        new Vector3(1.55f - d * 0.04f, 1.38f, 1.55f - d * 0.04f), 510 + side * 20 + d, _stoneMat);
+                    drum.transform.localRotation = Quaternion.Euler(0f, d * 42f + side * 25f, 0f);
+                }
+
+                // Moss & creeping vines clinging to pillar shoulders
+                var vine = new GameObject($"PillarVine_{side}");
+                vine.transform.SetParent(ruin.transform, false);
+                vine.transform.position = pBase + new Vector3(side == 0 ? 0.55f : -0.55f, 5.2f, -0.35f);
+                vine.transform.localScale = new Vector3(1.2f, 2.2f, 1.1f);
+                vine.AddComponent<MeshFilter>().sharedMesh = BuildFoliageClusterMesh(600 + side * 17);
+                vine.AddComponent<MeshRenderer>();
+                ConfigureEchoRenderer(vine, _foliageDarkMat, EchoSurfaceType.Environment, 1.05f);
+            }
+
+            // Broken arched voussoir stones reaching inward overhead (leaving a jagged crumbled gap in center)
+            Vector3[] archOffsets =
+            {
+                new Vector3(-3.55f, 7.1f, -2.5f),
+                new Vector3(-2.15f, 7.75f, -2.5f),
+                new Vector3(3.55f, 7.05f, -2.5f),
+                new Vector3(2.25f, 7.62f, -2.5f),
+            };
+            float[] archTilts = { 24f, 10f, -24f, -12f };
+            for (int a = 0; a < archOffsets.Length; a++)
+            {
+                var voussoir = CreateJaggedBoulder(ruin.transform, $"RuinArchStone_{a}", wellCenter + archOffsets[a], new Vector3(1.85f, 1.15f, 1.45f), 550 + a * 19, _stoneMat);
+                voussoir.transform.localRotation = Quaternion.Euler(0f, 0f, archTilts[a]);
+            }
+
+            // Overgrown moss cap draped on top of the ruined arch
+            var archMoss = new GameObject("ArchMoss");
+            archMoss.transform.SetParent(ruin.transform, false);
+            archMoss.transform.position = wellCenter + new Vector3(-2.6f, 8.15f, -2.4f);
+            archMoss.transform.localScale = new Vector3(2.4f, 0.75f, 1.4f);
+            archMoss.AddComponent<MeshFilter>().sharedMesh = BuildFoliageClusterMesh(625);
+            archMoss.AddComponent<MeshRenderer>();
+            ConfigureEchoRenderer(archMoss, _foliageMat, EchoSurfaceType.Environment, 1.05f);
+
+            // 3. Broken circular stone well rim built from stacked jagged boulders (south entrance open)
+            int segments = 14;
             for (int i = 0; i < segments; i++)
             {
                 float deg = (i / (float)segments) * 360f;
-                if (deg >= 235f && deg <= 305f) continue;
+                if (deg >= 236f && deg <= 304f) continue;
 
                 float rad = deg * Mathf.Deg2Rad;
-                Vector3 pos = wellCenter + new Vector3(Mathf.Cos(rad) * 4.2f, 0.55f, Mathf.Sin(rad) * 4.2f);
-                var rim = CreateBox(ruin.transform, $"WellRim_{i}", pos, new Vector3(1.9f, 1.1f + (i % 2) * 0.35f, 0.85f), _stoneMat, EchoSurfaceType.Nest, 1.24f);
-                rim.transform.localRotation = Quaternion.Euler(0f, -deg + 90f, 0f);
+                Vector3 pos = wellCenter + new Vector3(Mathf.Cos(rad) * 4.25f, 0.38f, Mathf.Sin(rad) * 4.25f);
+                var rimLow = CreateJaggedBoulder(ruin.transform, $"WellRimLow_{i}", pos, new Vector3(1.95f, 1.05f, 1.15f), 700 + i * 13, _stoneMat);
+                rimLow.transform.localRotation = Quaternion.Euler(0f, -deg + 90f, 0f);
+
+                if (i % 2 == 0)
+                {
+                    Vector3 topPos = wellCenter + new Vector3(Mathf.Cos(rad) * 4.25f, 0.95f, Mathf.Sin(rad) * 4.25f);
+                    var rimTop = CreateJaggedBoulder(ruin.transform, $"WellRimTop_{i}", topPos, new Vector3(1.55f, 0.75f, 0.95f), 730 + i * 17, _crackedStoneMat);
+                    rimTop.transform.localRotation = Quaternion.Euler(0f, -deg + 82f, 0f);
+                }
             }
 
-            _crackedFloor = CreateBox(ruin.transform, "CrackedWellCap", wellCenter + new Vector3(0f, 0.06f, 0f), new Vector3(6.8f, 0.14f, 6.8f), _crackedStoneMat, EchoSurfaceType.ExitGate, 1.35f);
-            for (int s = 0; s < 4; s++)
+            // Fallen rubble boulders scattered near the entrance of the ruin
+            CreateJaggedBoulder(ruin.transform, "RuinRubble_1", wellCenter + new Vector3(-3.2f, 0.25f, -4.4f), new Vector3(1.1f, 0.7f, 0.9f), 801, _stoneMat);
+            CreateJaggedBoulder(ruin.transform, "RuinRubble_2", wellCenter + new Vector3(3.4f, 0.22f, -4.1f), new Vector3(0.95f, 0.65f, 1.05f), 809, _crackedStoneMat);
+
+            // 4. Multi-piece cracked stone floor covering the well mouth (breaks & tumbles down on step!)
+            (Vector3 offset, Vector3 scale, float yaw)[] slabDefs =
             {
-                float ang = s * 45f;
-                var crack = CreateBox(ruin.transform, $"CrackedShard_{s}",
-                    wellCenter + new Vector3(Mathf.Cos(ang * Mathf.Deg2Rad) * 1.4f, 0.14f, Mathf.Sin(ang * Mathf.Deg2Rad) * 1.4f),
-                    new Vector3(2.4f, 0.08f, 0.45f), _stoneMat, EchoSurfaceType.ExitGate, 1.42f);
-                crack.transform.localRotation = Quaternion.Euler(0f, ang + 20f, 0f);
-                _crackedShards.Add(crack);
+                (new Vector3(-1.85f, -0.02f, -1.75f), new Vector3(3.55f, 0.32f, 3.35f), 8f),
+                (new Vector3(1.75f, -0.03f, -1.80f),  new Vector3(3.45f, 0.30f, 3.25f), -12f),
+                (new Vector3(-1.75f, -0.03f, 1.65f),  new Vector3(3.40f, 0.32f, 3.45f), -15f),
+                (new Vector3(1.85f, -0.02f, 1.70f),   new Vector3(3.55f, 0.30f, 3.35f), 14f),
+                (new Vector3(0.0f, 0.01f, -0.15f),    new Vector3(2.45f, 0.26f, 2.35f), 28f),
+                (new Vector3(-0.95f, -0.01f, 0.15f),  new Vector3(1.95f, 0.28f, 1.85f), -35f),
+                (new Vector3(1.05f, -0.01f, -0.25f),  new Vector3(1.90f, 0.26f, 1.95f), 42f),
+                (new Vector3(0.10f, 0.00f, -2.95f),   new Vector3(2.60f, 0.24f, 1.55f), 6f),
+            };
+
+            for (int i = 0; i < slabDefs.Length; i++)
+            {
+                var d = slabDefs[i];
+                var slabGo = CreateJaggedBoulder(ruin.transform, $"CrackedWellSlab_{i}",
+                    wellCenter + d.offset, d.scale, 900 + i * 29, (i % 2 == 0) ? _crackedStoneMat : _stoneMat);
+                slabGo.transform.localRotation = Quaternion.Euler(0f, d.yaw, 0f);
+
+                _crackedSlabs.Add(new CrackedSlabState
+                {
+                    tr = slabGo.transform,
+                    col = slabGo.GetComponent<Collider>(),
+                    restPos = slabGo.transform.position,
+                    restRot = slabGo.transform.rotation
+                });
             }
         }
 
