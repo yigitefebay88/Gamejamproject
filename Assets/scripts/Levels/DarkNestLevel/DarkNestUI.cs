@@ -158,8 +158,8 @@ namespace Yanki.Levels.DarkNestLevel
             _menuBestTimeText = CreateText(_titlePanel.transform, "BestTimeBadge", "EN İYİ SÜRE: --:--", 18, FontStyle.Bold, GoldColor, TextAnchor.UpperLeft);
             SetRect(_menuBestTimeText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(360, 32), new Vector2(40, -32));
 
-            var chapterBadge = CreateText(_titlePanel.transform, "ChapterBadge", "BÖLÜM 1: ORMAN · 2: ŞATO · 3: KULE", 15, FontStyle.Bold, new Color(0.50f, 0.82f, 1.0f, 0.72f), TextAnchor.UpperRight);
-            SetRect(chapterBadge.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(420, 30), new Vector2(-40, -32));
+            var chapterBadge = CreateText(_titlePanel.transform, "ChapterBadge", "3 BÖLÜMLÜ HİKÂYE", 15, FontStyle.Bold, new Color(0.50f, 0.82f, 1.0f, 0.72f), TextAnchor.UpperRight);
+            SetRect(chapterBadge.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(320, 30), new Vector2(-40, -32));
 
             var clickHint = CreateText(_titlePanel.transform, "EchoClickHint", "Boşluğa tıkla veya F'ye bas: Şatoda yankı yay", 16, FontStyle.Italic, new Color(0.55f, 0.88f, 1.0f, 0.62f), TextAnchor.LowerCenter);
             SetRect(clickHint.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(640, 30), new Vector2(0, 28));
@@ -182,31 +182,21 @@ namespace Yanki.Levels.DarkNestLevel
             SetRect(sub.rectTransform, new Vector2(0.5f, 0.748f), new Vector2(0.5f, 0.748f), new Vector2(720, 36), Vector2.zero);
 
             // Compact vertical button stack sitting cleanly in the open lower doorway
-            var playBtn = CreateButton(_mainMenuGroup.transform, "PlayBtn", "OYNA", new Vector2(280, 54), true);
-            SetRect(playBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0.425f), new Vector2(0.5f, 0.425f), new Vector2(280, 54), Vector2.zero);
+            var playBtn = CreateButton(_mainMenuGroup.transform, "PlayBtn", "OYNA", new Vector2(280, 58), true);
+            SetRect(playBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0.365f), new Vector2(0.5f, 0.365f), new Vector2(280, 58), Vector2.zero);
             _playBtnOutline = playBtn.GetComponent<Outline>();
             playBtn.onClick.AddListener(controller.StartLevel);
 
-            var castleBtn = CreateButton(_mainMenuGroup.transform, "CastleQuickBtn", "BÖLÜM 2: ŞATO", new Vector2(280, 40));
-            SetRect(castleBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0.360f), new Vector2(0.5f, 0.360f), new Vector2(280, 40), Vector2.zero);
-            castleBtn.GetComponentInChildren<Text>().fontSize = 16;
-            castleBtn.onClick.AddListener(controller.StartCastleChapter);
-
-            var towerBtn = CreateButton(_mainMenuGroup.transform, "TowerQuickBtn", "BÖLÜM 3: ÇAN KULESİ", new Vector2(280, 40));
-            SetRect(towerBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0.304f), new Vector2(0.5f, 0.304f), new Vector2(280, 40), Vector2.zero);
-            towerBtn.GetComponentInChildren<Text>().fontSize = 16;
-            towerBtn.onClick.AddListener(controller.StartTowerChapter);
-
-            var howBtn = CreateButton(_mainMenuGroup.transform, "HowToPlayBtn", "NASIL OYNANIR", new Vector2(280, 42));
-            SetRect(howBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0.244f), new Vector2(0.5f, 0.244f), new Vector2(280, 42), Vector2.zero);
+            var howBtn = CreateButton(_mainMenuGroup.transform, "HowToPlayBtn", "NASIL OYNANIR", new Vector2(280, 48));
+            SetRect(howBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0.295f), new Vector2(0.5f, 0.295f), new Vector2(280, 48), Vector2.zero);
             howBtn.onClick.AddListener(OpenHowToPlay);
 
-            var settingsBtn = CreateButton(_mainMenuGroup.transform, "SettingsBtn", "AYARLAR", new Vector2(280, 42));
-            SetRect(settingsBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0.186f), new Vector2(0.5f, 0.186f), new Vector2(280, 42), Vector2.zero);
+            var settingsBtn = CreateButton(_mainMenuGroup.transform, "SettingsBtn", "AYARLAR", new Vector2(280, 48));
+            SetRect(settingsBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0.232f), new Vector2(0.5f, 0.232f), new Vector2(280, 48), Vector2.zero);
             settingsBtn.onClick.AddListener(OpenSettings);
 
-            var quitBtn = CreateButton(_mainMenuGroup.transform, "QuitBtn", "ÇIKIŞ", new Vector2(280, 40));
-            SetRect(quitBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0.128f), new Vector2(0.5f, 0.128f), new Vector2(280, 40), Vector2.zero);
+            var quitBtn = CreateButton(_mainMenuGroup.transform, "QuitBtn", "ÇIKIŞ", new Vector2(280, 46));
+            SetRect(quitBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0.170f), new Vector2(0.5f, 0.170f), new Vector2(280, 46), Vector2.zero);
             quitBtn.onClick.AddListener(controller.QuitGame);
 
             // === Sub-panels ===
