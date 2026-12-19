@@ -1009,6 +1009,7 @@ namespace Yanki.Levels.DarkNestLevel
             colors.pressedColor = new Color(0.18f, 0.60f, 0.94f, 1f);
             colors.disabledColor = new Color(0.06f, 0.10f, 0.16f, 0.45f);
             btn.colors = colors;
+            btn.onClick.AddListener(() => _controller?.PlayUiClick());
 
             var txt = CreateText(go.transform, "Label", label, primary ? 26 : 21, FontStyle.Bold, IceBlue, TextAnchor.MiddleCenter);
             SetRect(txt.rectTransform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);

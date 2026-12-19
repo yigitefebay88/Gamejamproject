@@ -39,6 +39,7 @@ namespace Yanki.Levels.DarkNestLevel
         private AudioClip _oceanSurfClip;
         private AudioClip _oceanSplashClip;
         private AudioClip _grassStepClip;
+        private AudioClip _uiClickClip;
         private AudioClip _ambienceClip;
         private AudioClip _tensionClip;
 
@@ -71,6 +72,7 @@ namespace Yanki.Levels.DarkNestLevel
             _oceanSurfClip = BuildOceanSurfLoopClip("OceanSurf", 6.0f);
             _oceanSplashClip = BuildRockCrackClip("OceanSplash", 0.55f);
             _grassStepClip = BuildGrassStepClip("GrassStep", 0.19f);
+            _uiClickClip = BuildUiClickClip("UiClick", 0.075f);
             _victoryChord = BuildChimeClip("VictoryChord", 1.9f, new[] { 261.63f, 329.63f, 392f, 523.25f, 659.25f });
             _ambienceClip = BuildAmbienceClip("DarkAmbience", 6.0f);
             _tensionClip = BuildTensionLoopClip("TensionLoop", 2.0f);
@@ -311,6 +313,18 @@ namespace Yanki.Levels.DarkNestLevel
             _sfxSource.panStereo = 0f;
             _sfxSource.pitch = 1.05f;
             _sfxSource.PlayOneShot(_unlockChime, 0.65f);
+        }
+
+        /// <summary>
+        /// Short, soft sonar blip for menu and HUD buttons: a two-tone rise with a fast decay,
+        /// quiet enough to sit under the ambience and never mask a shout echo.
+        /// </summary>
+        public void PlayUiClick()
+        {
+            if (IsMuted || _uiClickClip == null) return;
+            _sfxSource.panStereo = 0f;
+            _sfxSource.pitch = Random.Range(0.97f, 1.03f);
+            _sfxSource.PlayOneShot(_uiClickClip, 0.30f);
         }
 
         private AudioClip BuildVocalShoutClip(string name, float duration, float fStart, float fPeak, float fEnd, float amp)
@@ -627,6 +641,28 @@ namespace Yanki.Levels.DarkNestLevel
 
                 float env = Mathf.Pow(1f - t, 2.6f) * Mathf.Min(1f, t * 26f);
                 data[i] = (rustle * 0.85f + thump * 0.22f) * env * 0.62f;
+            }
+            var clip = AudioClip.Create(name, samples, 1, SampleRate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private AudioClip BuildUiClickClip(string name, float duration)
+        {
+            int samples = Mathf.CeilToInt(duration * SampleRate);
+            float[] data = new float[samples];
+            var rng = new System.Random(778821);
+            float lp = 0f;
+            for (int i = 0; i < samples; i++)
+            {
+                float t = i / (float)(samples - 1);
+                // Two-tone rise: 880 Hz settling to 1320 Hz, so it reads as a soft sonar tick.
+                float freq = Mathf.Lerp(880f, 1320f, Mathf.Sqrt(t));
+                float tone = Mathf.Sin(2f * Mathf.PI * freq * i / SampleRate);
+                float noise = (float)(rng.NextDouble() * 2.0 - 1.0);
+                lp += (noise - lp) * 0.35f;
+                float env = Mathf.Pow(1f - t, 3.2f) * Mathf.Min(1f, t * 40f);
+                data[i] = (tone * 0.82f + lp * 0.18f) * env * 0.34f;
             }
             var clip = AudioClip.Create(name, samples, 1, SampleRate, false);
             clip.SetData(data, 0);

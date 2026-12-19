@@ -451,6 +451,15 @@ namespace Yanki.Levels.DarkNestLevel
             _ui.SetState(State);
         }
 
+        /// <summary>
+        /// Shared click feedback for every menu and HUD button, routed through the level synth so
+        /// it obeys the mute toggle and the same output chain as the rest of the sound.
+        /// </summary>
+        public void PlayUiClick()
+        {
+            _audio?.PlayUiClick();
+        }
+
         public void UnlockChapter(int chapter)
         {
             int clamped = Mathf.Clamp(chapter, 1, 4);
