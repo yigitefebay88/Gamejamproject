@@ -121,6 +121,31 @@ namespace Yanki.Levels.DarkNestLevel
             else if (!active && _spraySource.isPlaying) _spraySource.Stop();
         }
 
+        /// <summary>
+        /// Freezes the looping beds while the pause panel is open. One-shot SFX are left
+        /// alone so a hit that already started is not cut off mid-tail.
+        /// </summary>
+        public void SetPaused(bool paused)
+        {
+            SetLoopPaused(_ambienceSource, paused);
+            SetLoopPaused(_tensionSource, paused);
+            SetLoopPaused(_oceanSurfSource, paused);
+            SetLoopPaused(_spraySource, paused);
+        }
+
+        private static void SetLoopPaused(AudioSource src, bool paused)
+        {
+            if (src == null) return;
+            if (paused)
+            {
+                if (src.isPlaying) src.Pause();
+            }
+            else if (!src.isPlaying && src.clip != null && src.time > 0f)
+            {
+                src.UnPause();
+            }
+        }
+
         public void PlayHumanShout(PulseReport report)
         {
             if (IsMuted) return;

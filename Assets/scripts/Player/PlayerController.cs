@@ -168,6 +168,9 @@ namespace Yanki.Player
 
         public void TakeDamageFromOwl(Vector3 owlPos)
         {
+            // Control is only enabled while the level is actually being played, so this
+            // also blocks bites during pause, menus, code entry and transitions.
+            if (!_controlEnabled) return;
             if (_invulnTimer > 0f || Health <= 0) return;
 
             _invulnTimer = 1.6f;

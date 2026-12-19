@@ -390,6 +390,7 @@ namespace Yanki.Levels.DarkNestLevel
 
         public void StartForestChapter()
         {
+            SetTimeScaleRunning();
             StopActiveTransition();
             _currentChapter = 1;
             _audio.SetOceanAmbience(false);
@@ -449,6 +450,7 @@ namespace Yanki.Levels.DarkNestLevel
 
         private void StartCastleChapterInternal(bool fromTower)
         {
+            SetTimeScaleRunning();
             if (!fromTower)
                 StopActiveTransition();
             _currentChapter = 3;
@@ -499,6 +501,7 @@ namespace Yanki.Levels.DarkNestLevel
 
         private void StartTowerChapterInternal(bool fromFall)
         {
+            SetTimeScaleRunning();
             if (!fromFall)
                 StopActiveTransition();
             _currentChapter = 2;
@@ -541,6 +544,7 @@ namespace Yanki.Levels.DarkNestLevel
 
         private void StartOceanChapterInternal(bool fromCastle)
         {
+            SetTimeScaleRunning();
             if (!fromCastle)
                 StopActiveTransition();
             _currentChapter = 4;
@@ -577,6 +581,7 @@ namespace Yanki.Levels.DarkNestLevel
 
         public void ReturnToMainMenu()
         {
+            SetTimeScaleRunning();
             StopActiveTransition();
             _audio.SetOceanAmbience(false);
             ApplyCastlePitchBlackAtmosphere();
@@ -677,6 +682,7 @@ namespace Yanki.Levels.DarkNestLevel
         public void ResumeLevel()
         {
             if (State != LevelState.Paused) return;
+            SetTimeScaleRunning();
             State = LevelState.Playing;
             _ui.SetState(State);
             _player.SetControlEnabled(true);
@@ -686,13 +692,45 @@ namespace Yanki.Levels.DarkNestLevel
         {
             if (State != LevelState.Playing) return;
             State = LevelState.Paused;
+            SetTimeScalePaused();
             _audio.SetSpraying(false);
             _ui.SetState(State);
             _player.SetControlEnabled(false);
         }
 
+        /// <summary>
+        /// Freezes the simulation so the owl and whale stop moving and cannot bite
+        /// while the pause panel is open. Time.time and Time.deltaTime both stop,
+        /// so sonar dots and timers freeze with the world.
+        /// </summary>
+        private void SetTimeScalePaused()
+        {
+            Time.timeScale = 0f;
+            _audio?.SetPaused(true);
+        }
+
+        /// <summary>
+        /// Restores normal simulation speed. Called on every state change that leaves
+        /// the pause panel, so the game can never stay frozen after a restart, a
+        /// defeat, a victory or a return to the main menu.
+        /// </summary>
+        private void SetTimeScaleRunning()
+        {
+            if (!Mathf.Approximately(Time.timeScale, 1f))
+                Time.timeScale = 1f;
+            _audio?.SetPaused(false);
+        }
+
+        private void OnDisable()
+        {
+            // Leaving play mode or disabling the controller must never leave the
+            // editor frozen at timeScale 0.
+            SetTimeScaleRunning();
+        }
+
         public void RestartLevel()
         {
+            SetTimeScaleRunning();
             _audio.SetSpraying(false);
             _audio.SetThreatIntensity(0f);
             if (_currentChapter == 1)
@@ -761,6 +799,7 @@ namespace Yanki.Levels.DarkNestLevel
 
         private void HandleVictory()
         {
+            SetTimeScaleRunning();
             State = LevelState.Victory;
             _audio.SetSpraying(false);
             _audio.SetThreatIntensity(0f);
@@ -786,6 +825,7 @@ namespace Yanki.Levels.DarkNestLevel
 
         private void HandleDefeat()
         {
+            SetTimeScaleRunning();
             bool fromWhale = _currentChapter == 4 && _oceanUnderwater;
             State = LevelState.Defeat;
             _audio.SetSpraying(false);
