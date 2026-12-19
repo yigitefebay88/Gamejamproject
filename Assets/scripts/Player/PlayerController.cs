@@ -38,6 +38,8 @@ namespace Yanki.Player
         public bool HasMoved { get; private set; }
         public bool HasShouted { get; private set; }
         public bool HasSprayed { get; private set; }
+        public bool SprayEnabled { get; set; } = true;
+        public bool EcholocationDotsEnabled { get; set; } = true;
         public Transform CameraTransform => _cam != null ? _cam.transform : transform;
 
         public event Action<PulseReport> OnShoutEmitted;
@@ -145,7 +147,7 @@ namespace Yanki.Player
 
         public void TriggerWelcomeShout()
         {
-            if (SonarDotSystem.Instance == null || _cam == null) return;
+            if (!EcholocationDotsEnabled || SonarDotSystem.Instance == null || _cam == null) return;
             PulseReport r = SonarDotSystem.Instance.EmitShoutPulse(
                 _cam.transform.position,
                 _cam.transform.forward,
@@ -248,7 +250,8 @@ namespace Yanki.Player
                 if (_stepTimer <= 0f)
                 {
                     _stepTimer = sprint ? 0.34f : 0.50f;
-                    SonarDotSystem.Instance?.EmitFootstepRipple(transform.position);
+                    if (EcholocationDotsEnabled)
+                        SonarDotSystem.Instance?.EmitFootstepRipple(transform.position);
                 }
             }
             else
@@ -260,18 +263,18 @@ namespace Yanki.Player
                 );
             }
 
-            // F = Human Shout / Echolocation Pulse
-            if (kb != null && kb.fKey.wasPressedThisFrame && _shoutTimer <= 0f)
+            // F = Human Shout / Echolocation Pulse (disabled in lit Forest chapter)
+            if (EcholocationDotsEnabled && kb != null && kb.fKey.wasPressedThisFrame && _shoutTimer <= 0f)
             {
                 EmitShout();
             }
-            else if (kb != null && kb.qKey.wasPressedThisFrame && _burstTimer <= 0f)
+            else if (EcholocationDotsEnabled && kb != null && kb.qKey.wasPressedThisFrame && _burstTimer <= 0f)
             {
                 EmitWideShout();
             }
 
-            // Left Click = Owl Repellent Spray
-            bool wantSpray = mouse != null && mouse.leftButton.isPressed;
+            // Left Click = Owl Repellent Spray (only once acquired in Castle)
+            bool wantSpray = SprayEnabled && mouse != null && mouse.leftButton.isPressed;
             _spray.Tick(wantSpray, _owl, dt);
             if (_spray.IsSpraying) HasSprayed = true;
 

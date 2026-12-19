@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.Rendering;
@@ -11,6 +12,7 @@ namespace Yanki.Levels.DarkNestLevel
     {
         Title,
         Playing,
+        FallingTransition,
         CodeEntry,
         Paused,
         Victory,
@@ -37,6 +39,8 @@ namespace Yanki.Levels.DarkNestLevel
 
         private Camera _mainCam;
         private SonarDotSystem _sonar;
+        private DarkForestMapBuilder _forest;
+        private Light _forestMoonLight;
         private DarkNestMapBuilder _map;
         private PlayerController _player;
         private OwlEnemy _owl;
@@ -46,6 +50,12 @@ namespace Yanki.Levels.DarkNestLevel
         private const string PrefMouseSens = "Yanki_MouseSens";
         private const string PrefMuted = "Yanki_Muted";
         private const string PrefBestTime = "Yanki_BestTime";
+
+        private int _currentChapter = 1;
+        private float _forestBeaconTimer;
+        private bool _forestOwlShadowTriggered;
+        private float _forestOwlShadowTimer;
+        private Coroutine _transitionRoutine;
 
         private int _stolenCount;
         private bool _exitUnlocked;
@@ -113,7 +123,23 @@ namespace Yanki.Levels.DarkNestLevel
             _sonar = sonarGo.AddComponent<SonarDotSystem>();
             _sonar.Initialize(sonarDotMaterial, waveRingMaterial);
 
-            // Single Dark Nest Level Map
+            // Chapter 1: Lit Forest Map (isolated offset) + Moon Light (disabled in Castle!)
+            var forestGo = new GameObject("DarkForestMap");
+            forestGo.transform.SetParent(transform, false);
+            _forest = forestGo.AddComponent<DarkForestMapBuilder>();
+            _forest.Build();
+
+            var moonGo = new GameObject("ForestMoonLight");
+            moonGo.transform.SetParent(transform, false);
+            moonGo.transform.rotation = Quaternion.Euler(42f, -28f, 0f);
+            _forestMoonLight = moonGo.AddComponent<Light>();
+            _forestMoonLight.type = LightType.Directional;
+            _forestMoonLight.color = new Color(0.72f, 0.82f, 0.98f, 1f);
+            _forestMoonLight.intensity = 1.05f;
+            _forestMoonLight.shadows = LightShadows.Soft;
+            _forestMoonLight.enabled = false;
+
+            // Chapter 2: Pitch-Black Prince Owl's Castle Map
             var mapGo = new GameObject("DarkNestMap");
             mapGo.transform.SetParent(transform, false);
             _map = mapGo.AddComponent<DarkNestMapBuilder>();
@@ -195,10 +221,17 @@ namespace Yanki.Levels.DarkNestLevel
             }
 
             _mainCam.clearFlags = CameraClearFlags.SolidColor;
-            _mainCam.backgroundColor = Color.black;
             _mainCam.nearClipPlane = 0.08f;
             _mainCam.farClipPlane = 180f;
             _mainCam.allowHDR = true;
+
+            ApplyCastlePitchBlackAtmosphere();
+        }
+
+        private void ApplyCastlePitchBlackAtmosphere()
+        {
+            if (_mainCam != null)
+                _mainCam.backgroundColor = Color.black;
 
             RenderSettings.skybox = null;
             RenderSettings.ambientMode = AmbientMode.Flat;
@@ -212,6 +245,30 @@ namespace Yanki.Levels.DarkNestLevel
             {
                 lights[i].enabled = false;
             }
+        }
+
+        private void ApplyForestAtmosphere()
+        {
+            if (_mainCam != null)
+                _mainCam.backgroundColor = new Color(0.03f, 0.05f, 0.09f, 1f);
+
+            RenderSettings.skybox = null;
+            RenderSettings.ambientMode = AmbientMode.Flat;
+            RenderSettings.ambientLight = new Color(0.16f, 0.21f, 0.26f, 1f);
+            RenderSettings.ambientIntensity = 1.0f;
+            RenderSettings.reflectionIntensity = 0.25f;
+            RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.ExponentialSquared;
+            RenderSettings.fogColor = new Color(0.03f, 0.05f, 0.08f, 1f);
+            RenderSettings.fogDensity = 0.022f;
+
+            Light[] lights = FindObjectsByType<Light>(FindObjectsInactive.Exclude);
+            for (int i = 0; i < lights.Length; i++)
+            {
+                lights[i].enabled = (lights[i] == _forestMoonLight);
+            }
+            if (_forestMoonLight != null)
+                _forestMoonLight.enabled = true;
         }
 
         private void EnsureMaterials()
@@ -239,6 +296,52 @@ namespace Yanki.Levels.DarkNestLevel
 
         public void StartLevel()
         {
+            StartForestChapter();
+        }
+
+        public void StartForestChapter()
+        {
+            StopActiveTransition();
+            _currentChapter = 1;
+            ApplyForestAtmosphere();
+            _sonar.ClearAllDots();
+            _forest?.ResetForest();
+            _forestBeaconTimer = 0.6f;
+            _forestOwlShadowTriggered = false;
+            _forestOwlShadowTimer = 0f;
+
+            _stolenCount = 0;
+            _exitUnlocked = false;
+            _part1TreasureGrabbed = false;
+            _enteredCode = "";
+            _elapsed = 0f;
+            _isNewRecord = false;
+
+            _owl.ResetOwl();
+            _owl.SetActive(false);
+            _player.PlaceAt(_forest.PlayerSpawnPosition, _forest.PlayerSpawnYaw);
+            _player.EcholocationDotsEnabled = false;
+            _player.SprayEnabled = false;
+            _player.SetSprayVisible(false);
+            _player.SetControlEnabled(true);
+
+            State = LevelState.Playing;
+            _ui.SetBlackFade(0f);
+            _ui.SetChapterHudMode(true);
+            _ui.SetState(State);
+        }
+
+        public void StartCastleChapter()
+        {
+            StartCastleChapterInternal(false);
+        }
+
+        private void StartCastleChapterInternal(bool fromFall)
+        {
+            if (!fromFall)
+                StopActiveTransition();
+            _currentChapter = 2;
+            ApplyCastlePitchBlackAtmosphere();
             _sonar.ClearAllDots();
             for (int i = 0; i < _map.Treasures.Count; i++)
             {
@@ -255,17 +358,32 @@ namespace Yanki.Levels.DarkNestLevel
             _player.PlaceAt(_map.PlayerSpawnPosition, _map.PlayerSpawnYaw);
             _owl.ResetOwl();
             _owl.SetActive(false);
+            _player.EcholocationDotsEnabled = true;
+            _player.SprayEnabled = true;
             _player.SetSprayVisible(true);
             _player.SetControlEnabled(true);
 
             State = LevelState.Playing;
+            _ui.SetChapterHudMode(false);
             _ui.SetState(State);
             _player.TriggerWelcomeShout();
+
+            if (fromFall)
+            {
+                _ui.ShowToast("Şatonun içine düştün! F ile tara, sprey elinde!", new Color(0.45f, 1.0f, 0.88f, 1f), 3.4f);
+            }
+            else
+            {
+                _ui.SetBlackFade(0f);
+            }
         }
 
         public void ReturnToMainMenu()
         {
+            StopActiveTransition();
+            ApplyCastlePitchBlackAtmosphere();
             _sonar.ClearAllDots();
+            _forest?.ResetForest();
             for (int i = 0; i < _map.Treasures.Count; i++)
             {
                 _map.Treasures[i].ResetTreasure();
@@ -286,13 +404,24 @@ namespace Yanki.Levels.DarkNestLevel
             _owl.SetActive(false);
             _player.PlaceAt(_map.PlayerSpawnPosition, _map.PlayerSpawnYaw);
             _player.SetControlEnabled(false);
+            _player.SprayEnabled = false;
             _player.SetSprayVisible(false);
 
             State = LevelState.Title;
+            _ui.SetBlackFade(0f);
             _ui.SetState(State);
             _ui.RefreshMenuData();
             PositionTitleCamera(Time.time);
             _sonar.EmitCastleEntranceCloud(-13f, 3.8f);
+        }
+
+        private void StopActiveTransition()
+        {
+            if (_transitionRoutine != null)
+            {
+                StopCoroutine(_transitionRoutine);
+                _transitionRoutine = null;
+            }
         }
 
         public void ToggleMute()
@@ -364,30 +493,12 @@ namespace Yanki.Levels.DarkNestLevel
 
         public void RestartLevel()
         {
-            _sonar.ClearAllDots();
-            for (int i = 0; i < _map.Treasures.Count; i++)
-            {
-                _map.Treasures[i].ResetTreasure();
-            }
-            _stolenCount = 0;
-            _exitUnlocked = false;
-            _part1TreasureGrabbed = false;
-            _enteredCode = "";
-            _elapsed = 0f;
-            _map.ExitZone.SetUnlocked(false);
-            _map.CodeGate?.ResetGate();
             _audio.SetSpraying(false);
             _audio.SetThreatIntensity(0f);
-
-            _player.PlaceAt(_map.PlayerSpawnPosition, _map.PlayerSpawnYaw);
-            _owl.ResetOwl();
-            _owl.SetActive(false);
-            _player.SetSprayVisible(true);
-            _player.SetControlEnabled(true);
-
-            State = LevelState.Playing;
-            _ui.SetState(State);
-            _player.TriggerWelcomeShout();
+            if (_currentChapter == 1)
+                StartForestChapter();
+            else
+                StartCastleChapterInternal(false);
         }
 
         public void OpenCodeKeypad()
@@ -499,7 +610,7 @@ namespace Yanki.Levels.DarkNestLevel
                 {
                     TriggerMenuEchoPulse();
                 }
-                if (kb.rKey.wasPressedThisFrame && State != LevelState.Title && State != LevelState.CodeEntry)
+                if (kb.rKey.wasPressedThisFrame && State != LevelState.Title && State != LevelState.CodeEntry && State != LevelState.FallingTransition)
                 {
                     RestartLevel();
                 }
@@ -535,6 +646,13 @@ namespace Yanki.Levels.DarkNestLevel
             if (State != LevelState.Playing) return;
 
             _elapsed += Time.deltaTime;
+
+            if (_currentChapter == 1)
+            {
+                UpdateForestChapter();
+                return;
+            }
+
             _audio.SetThreatIntensity(_sonar.ThreatBlend01);
 
             CheckTreasuresAndExit();
@@ -585,6 +703,130 @@ namespace Yanki.Levels.DarkNestLevel
                 _audio.IsMuted,
                 _player.HasMoved && _player.HasShouted && _player.HasSprayed
             );
+        }
+
+        private void UpdateForestChapter()
+        {
+            _audio.SetThreatIntensity(0f);
+
+            _forestBeaconTimer -= Time.deltaTime;
+            if (_forestBeaconTimer <= 0f)
+            {
+                _forestBeaconTimer = 2.75f;
+                _sonar.EmitPassiveMarker(_forest.BeaconPosition, EchoSurfaceType.Treasure, 18, 2.2f, 2.0f);
+                _sonar.EmitPassiveMarker(_forest.BeaconPosition + Vector3.up * 0.6f, EchoSurfaceType.ExitGate, 14, 2.6f, 2.0f);
+            }
+
+            float relZ = _player.transform.position.z - DarkForestMapBuilder.ForestOrigin.z;
+            if (!_forestOwlShadowTriggered && relZ >= -6f)
+            {
+                _forestOwlShadowTriggered = true;
+                _forestOwlShadowTimer = 2.4f;
+                _audio.PlayDistantOwlHoot();
+            }
+
+            if (_forestOwlShadowTimer > 0f)
+            {
+                _forestOwlShadowTimer -= Time.deltaTime;
+                float u = 1f - Mathf.Clamp01(_forestOwlShadowTimer / 2.4f);
+                Vector3 shadowPos = Vector3.Lerp(_forest.OwlShadowStart, _forest.OwlShadowEnd, u);
+                _sonar.EmitPassiveMarker(shadowPos, EchoSurfaceType.Owl, 8, 1.4f, 0.85f);
+            }
+
+            _ui.UpdateHud(
+                "",
+                0,
+                requiredTreasures,
+                _map.Treasures.Count,
+                false,
+                false,
+                false,
+                0f,
+                "",
+                _player.Health,
+                _player.maxHealth,
+                _player.LastEchoDistance,
+                0f,
+                _player.ShoutReady01,
+                _player.BurstReady01,
+                _player.SprayCharge01,
+                _audio.IsMuted,
+                _player.HasMoved
+            );
+
+            Vector3 flatPlayer = new Vector3(_player.transform.position.x, 0f, _player.transform.position.z);
+            Vector3 flatWell = new Vector3(_forest.CollapseCenter.x, 0f, _forest.CollapseCenter.z);
+            if (Vector3.Distance(flatPlayer, flatWell) <= 2.95f)
+            {
+                _transitionRoutine = StartCoroutine(FallToCastleRoutine());
+            }
+        }
+
+        private IEnumerator FallToCastleRoutine()
+        {
+            State = LevelState.FallingTransition;
+            _player.SetControlEnabled(false);
+            _forest.TriggerFloorCollapse();
+            _audio.PlayRockCrack();
+
+            Vector3 startPos = _mainCam.transform.position;
+            Quaternion startRot = _mainCam.transform.rotation;
+            Quaternion downRot = Quaternion.Euler(58f, startRot.eulerAngles.y, 0f);
+
+            bool windStarted = false;
+            float duration = 1.95f;
+            float t = 0f;
+
+            while (t < duration)
+            {
+                t += Time.deltaTime;
+                float u = Mathf.Clamp01(t / duration);
+
+                if (!windStarted && t >= 0.22f)
+                {
+                    windStarted = true;
+                    _audio.PlayWindFall();
+                }
+
+                float dropY = 17.5f * (u * u);
+                float shake = Mathf.Sin(t * 42f) * 0.06f * (1f - u * 0.5f);
+                _mainCam.transform.position = startPos + new Vector3(shake, -dropY, 0f);
+                _mainCam.transform.rotation = Quaternion.Slerp(startRot, downRot, Mathf.SmoothStep(0f, 1f, u * 1.15f));
+
+                if (Random.value < 0.55f)
+                {
+                    float ang = Random.Range(0f, Mathf.PI * 2f);
+                    Vector3 shaftWall = _mainCam.transform.position + new Vector3(Mathf.Cos(ang) * 2.8f, Random.Range(-3.5f, 1.5f), Mathf.Sin(ang) * 2.8f);
+                    _sonar.EmitPassiveMarker(shaftWall, EchoSurfaceType.Environment, 6, 0.9f, 0.55f);
+                }
+
+                if (u > 0.65f)
+                {
+                    _ui.SetBlackFade((u - 0.65f) / 0.35f);
+                }
+
+                yield return null;
+            }
+
+            _ui.SetBlackFade(1f);
+            yield return new WaitForSeconds(0.32f);
+
+            _audio.PlayLandingThud();
+            StartCastleChapterInternal(true);
+
+            // Immediately fade in and emit a clear 360/forward echo so the player sees the castle around them
+            float fadeIn = 0.45f;
+            float f = 0f;
+            while (f < fadeIn)
+            {
+                f += Time.deltaTime;
+                _ui.SetBlackFade(1f - Mathf.Clamp01(f / fadeIn));
+                yield return null;
+            }
+
+            _ui.SetBlackFade(0f);
+            _player.TriggerWelcomeShout();
+            _transitionRoutine = null;
         }
 
         private string GetCurrentMissionText()

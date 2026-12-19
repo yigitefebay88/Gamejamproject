@@ -44,12 +44,16 @@ namespace Yanki.Levels.DarkNestLevel
 
         private Image _threatFlashOverlay;
         private Image _damageFlashOverlay;
+        private Image _fadeOverlay;
         private Text _objectiveText;
         private Text _treasureText;
         private Text _healthText;
         private Text _distText;
         private Text _threatAlertText;
         private Text _muteText;
+        private Text _sprayLabelText;
+        private GameObject _sprayBarBg;
+        private Text _hintText;
         private Text _endTitleText;
         private Text _endStatsText;
         private Text _statusToast;
@@ -103,6 +107,10 @@ namespace Yanki.Levels.DarkNestLevel
             BuildKeypadPanel(canvasGo.transform, controller);
             BuildPausePanel(canvasGo.transform, controller);
             BuildEndPanel(canvasGo.transform, controller);
+
+            var fadeGo = CreatePanel(canvasGo.transform, "BlackFadeOverlay", new Color(0f, 0f, 0f, 0f));
+            _fadeOverlay = fadeGo.GetComponent<Image>();
+            _fadeOverlay.raycastTarget = false;
 
             RefreshMenuData();
         }
@@ -174,21 +182,26 @@ namespace Yanki.Levels.DarkNestLevel
             SetRect(sub.rectTransform, new Vector2(0.5f, 0.748f), new Vector2(0.5f, 0.748f), new Vector2(720, 36), Vector2.zero);
 
             // Compact vertical button stack sitting cleanly in the open lower doorway
-            var playBtn = CreateButton(_mainMenuGroup.transform, "PlayBtn", "OYNA", new Vector2(280, 58), true);
-            SetRect(playBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0.365f), new Vector2(0.5f, 0.365f), new Vector2(280, 58), Vector2.zero);
+            var playBtn = CreateButton(_mainMenuGroup.transform, "PlayBtn", "OYNA", new Vector2(280, 56), true);
+            SetRect(playBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0.39f), new Vector2(0.5f, 0.39f), new Vector2(280, 56), Vector2.zero);
             _playBtnOutline = playBtn.GetComponent<Outline>();
             playBtn.onClick.AddListener(controller.StartLevel);
 
-            var howBtn = CreateButton(_mainMenuGroup.transform, "HowToPlayBtn", "NASIL OYNANIR", new Vector2(280, 48));
-            SetRect(howBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0.295f), new Vector2(0.5f, 0.295f), new Vector2(280, 48), Vector2.zero);
+            var castleBtn = CreateButton(_mainMenuGroup.transform, "CastleQuickBtn", "BÖLÜM 2: ŞATO", new Vector2(280, 44));
+            SetRect(castleBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0.322f), new Vector2(0.5f, 0.322f), new Vector2(280, 44), Vector2.zero);
+            castleBtn.GetComponentInChildren<Text>().fontSize = 17;
+            castleBtn.onClick.AddListener(controller.StartCastleChapter);
+
+            var howBtn = CreateButton(_mainMenuGroup.transform, "HowToPlayBtn", "NASIL OYNANIR", new Vector2(280, 44));
+            SetRect(howBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0.258f), new Vector2(0.5f, 0.258f), new Vector2(280, 44), Vector2.zero);
             howBtn.onClick.AddListener(OpenHowToPlay);
 
-            var settingsBtn = CreateButton(_mainMenuGroup.transform, "SettingsBtn", "AYARLAR", new Vector2(280, 48));
-            SetRect(settingsBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0.232f), new Vector2(0.5f, 0.232f), new Vector2(280, 48), Vector2.zero);
+            var settingsBtn = CreateButton(_mainMenuGroup.transform, "SettingsBtn", "AYARLAR", new Vector2(280, 44));
+            SetRect(settingsBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0.194f), new Vector2(0.5f, 0.194f), new Vector2(280, 44), Vector2.zero);
             settingsBtn.onClick.AddListener(OpenSettings);
 
-            var quitBtn = CreateButton(_mainMenuGroup.transform, "QuitBtn", "ÇIKIŞ", new Vector2(280, 46));
-            SetRect(quitBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0.170f), new Vector2(0.5f, 0.170f), new Vector2(280, 46), Vector2.zero);
+            var quitBtn = CreateButton(_mainMenuGroup.transform, "QuitBtn", "ÇIKIŞ", new Vector2(280, 42));
+            SetRect(quitBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0.132f), new Vector2(0.5f, 0.132f), new Vector2(280, 42), Vector2.zero);
             quitBtn.onClick.AddListener(controller.QuitGame);
 
             // === Sub-panels ===
@@ -376,9 +389,10 @@ namespace Yanki.Levels.DarkNestLevel
             _burstBarFill = CreateBar(_hudPanel.transform, "BurstReady", new Vector2(0.5f, 0.5f), new Vector2(52, 4), new Vector2(30, -24), SonarBlue);
 
             // Bottom-right Spray charge bar
-            var sprayLbl = CreateText(_hudPanel.transform, "SprayLbl", "SPREY (SOL TIK)", 15, FontStyle.Bold, SprayTeal, TextAnchor.LowerRight);
-            SetRect(sprayLbl.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(220, 24), new Vector2(-36, 52));
+            _sprayLabelText = CreateText(_hudPanel.transform, "SprayLbl", "SPREY (SOL TIK)", 15, FontStyle.Bold, SprayTeal, TextAnchor.LowerRight);
+            SetRect(_sprayLabelText.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(220, 24), new Vector2(-36, 52));
             _sprayBarFill = CreateBar(_hudPanel.transform, "SprayBar", new Vector2(1f, 0f), new Vector2(180, 10), new Vector2(-36, 36), SprayTeal, new Vector2(1f, 0f));
+            _sprayBarBg = _sprayBarFill.transform.parent.gameObject;
 
             // Center toast notification
             _statusToast = CreateText(_hudPanel.transform, "Toast", "", 26, FontStyle.Bold, SprayTeal, TextAnchor.MiddleCenter);
@@ -412,7 +426,7 @@ namespace Yanki.Levels.DarkNestLevel
             _hintGroup = hintGo.AddComponent<CanvasGroup>();
             var hintRt = hintGo.AddComponent<RectTransform>();
             SetRect(hintRt, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(1020, 42), new Vector2(0, 26));
-            var hintText = CreateText(
+            _hintText = CreateText(
                 hintGo.transform,
                 "HintText",
                 "F: Bağır & Aydınlat   ·   Sol Tık: Baykuş Savar Sprey   ·   WASD: Yürü   ·   Esc: Duraklat",
@@ -421,7 +435,7 @@ namespace Yanki.Levels.DarkNestLevel
                 new Color(0.60f, 0.88f, 1.0f, 0.80f),
                 TextAnchor.MiddleCenter
             );
-            SetRect(hintText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(1000, 38), Vector2.zero);
+            SetRect(_hintText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(1000, 38), Vector2.zero);
         }
 
         private void BuildPausePanel(Transform root, DarkNestLevelController controller)
@@ -542,6 +556,38 @@ namespace Yanki.Levels.DarkNestLevel
             }
             if (_keypadErrorText != null)
                 _keypadErrorText.text = errorMsg;
+        }
+
+        public void SetBlackFade(float alpha)
+        {
+            if (_fadeOverlay != null)
+                _fadeOverlay.color = new Color(0f, 0f, 0f, Mathf.Clamp01(alpha));
+        }
+
+        public void SetChapterHudMode(bool isForest)
+        {
+            bool showCastle = !isForest;
+            if (_objectiveText != null) _objectiveText.gameObject.SetActive(showCastle);
+            if (_treasureText != null) _treasureText.gameObject.SetActive(showCastle);
+            if (_healthText != null) _healthText.gameObject.SetActive(showCastle);
+            if (_distText != null) _distText.gameObject.SetActive(showCastle);
+            if (_crosshairDot != null) _crosshairDot.gameObject.SetActive(showCastle);
+            if (_shoutBarFill != null) _shoutBarFill.transform.parent.gameObject.SetActive(showCastle);
+            if (_burstBarFill != null) _burstBarFill.transform.parent.gameObject.SetActive(showCastle);
+            if (_sprayLabelText != null) _sprayLabelText.gameObject.SetActive(showCastle);
+            if (_sprayBarBg != null) _sprayBarBg.SetActive(showCastle);
+            if (_hintText != null)
+            {
+                _hintText.text = isForest
+                    ? "WASD: Yürü   ·   Shift: Koş   ·   Space: Zıpla   ·   Esc: Duraklat"
+                    : "F: Bağır & Aydınlat   ·   Sol Tık: Baykuş Savar Sprey   ·   WASD: Yürü   ·   Esc: Duraklat";
+            }
+            if (isForest)
+            {
+                _hintAlpha = 1f;
+                if (_interactPromptText != null) _interactPromptText.gameObject.SetActive(false);
+                if (_guideArrowGroup != null) _guideArrowGroup.SetActive(false);
+            }
         }
 
         public void SetState(LevelState state)
