@@ -36,6 +36,12 @@ namespace Yanki.Core
         public int burstRayCount = 1020;
         public float burstWaveSpeed = 24f;
 
+        [Header("Repellent Spray Pulse (Left Click)")]
+        public float sprayPulseRange = 6.2f;
+        public float sprayPulseConeDegrees = 62f;
+        public int sprayPulseRayCount = 1150;
+        public float sprayPulseWaveSpeed = 17f;
+
         [Header("Appearance")]
         public float dotLifetime = 8.5f;
         public float maxColorDepth = 36f;
@@ -343,22 +349,77 @@ namespace Yanki.Core
             }
         }
 
-        public void EmitSprayMist(Vector3 origin, Vector3 direction, float range)
+        /// <summary>
+        /// Dense mint-cyan mist shell hugging the player, so the repellent reads as a thick
+        /// close-range cloud instead of a long forward jet.
+        /// </summary>
+        public void EmitSprayMistCloud(Vector3 origin, float radius, int count = 26)
         {
             float now = Time.time;
-            for (int i = 0; i < 20; i++)
+            for (int i = 0; i < count; i++)
             {
-                Vector3 spread = direction + Random.insideUnitSphere * 0.24f;
-                spread.Normalize();
-                float dist = Random.Range(0.35f, range);
-                Vector3 p = origin + spread * dist;
+                Vector3 dir = Random.onUnitSphere;
+                float dist = Random.Range(0.25f, radius);
+                Vector3 p = origin + dir * dist;
                 Color mistCol = Color.Lerp(
                     new Color(0.55f, 1.0f, 0.92f, 1f),
                     new Color(0.85f, 0.98f, 1.0f, 1f),
                     Random.value
                 );
-                SpawnCustomDot(p, mistCol, baseDotSize * Random.Range(0.9f, 1.9f), Random.Range(0.28f, 0.65f), 1.45f, now);
+                SpawnCustomDot(p, mistCol, baseDotSize * Random.Range(1.15f, 2.15f), Random.Range(0.24f, 0.55f), 1.55f, now);
             }
+        }
+
+        /// <summary>
+        /// Short, very dense forward cone pulse used by the Owl Repellent Spray.
+        /// Same raycast cone shape as the F shout, but confined to a few metres so the
+        /// dots pile up into a tight, high-contrast cloud right in front of the player.
+        /// </summary>
+        public PulseReport EmitSprayPulse(Vector3 origin, Vector3 forward, Vector3 right, Vector3 up)
+        {
+            float redChance = _owlProximity01;
+            float now = Time.time;
+            float halfRad = sprayPulseConeDegrees * 0.5f * Mathf.Deg2Rad;
+            float cosMax = Mathf.Cos(halfRad);
+            const float goldenAngle = 2.39996323f;
+            float jitter = Random.Range(0f, Mathf.PI * 2f);
+
+            var report = new PulseReport { closestDistance = float.MaxValue };
+            float distSum = 0f;
+
+            for (int i = 0; i < sprayPulseRayCount; i++)
+            {
+                float u = (i + 0.5f) / sprayPulseRayCount;
+                float shaped = Mathf.Pow(u, 0.85f);
+                float cosTheta = Mathf.Lerp(1f, cosMax, shaped);
+                float sinTheta = Mathf.Sqrt(Mathf.Max(0f, 1f - cosTheta * cosTheta));
+                float phi = goldenAngle * i + jitter + Random.Range(-0.05f, 0.05f);
+
+                Vector3 localDir = new Vector3(Mathf.Cos(phi) * sinTheta, Mathf.Sin(phi) * sinTheta, cosTheta);
+                Vector3 dir = (right * localDir.x + up * localDir.y + forward * localDir.z).normalized;
+
+                if (Physics.Raycast(origin, dir, out RaycastHit hit, sprayPulseRange, ~0, QueryTriggerInteraction.Ignore))
+                {
+                    if (hit.distance < 0.45f) continue;
+                    bool isRedDot = Random.value < redChance;
+                    bool isOwl = QueueHit(hit, now, sprayPulseWaveSpeed, dotLifetime * 0.35f, 1.3f, isRedDot, 1.35f);
+                    if (isOwl) report.hitOwl = true;
+                    report.hitAnything = true;
+                    report.hitCount++;
+                    distSum += hit.distance;
+
+                    if (hit.distance < report.closestDistance)
+                    {
+                        report.closestDistance = hit.distance;
+                        report.closestPan = Mathf.Clamp(Vector3.Dot(dir, right) * 1.4f, -1f, 1f);
+                    }
+                }
+            }
+
+            if (report.hitCount > 0) report.averageDistance = distSum / report.hitCount;
+            else report.closestDistance = sprayPulseRange;
+
+            return report;
         }
 
         public void EmitPassiveMarker(Vector3 worldPos, EchoSurfaceType type, int count, float radius, float life = 1.6f)
@@ -544,7 +605,7 @@ namespace Yanki.Core
             }
         }
 
-        private bool QueueHit(RaycastHit hit, float now, float waveSpeed, float baseLife, float brightnessScale, bool isRedDot)
+        private bool QueueHit(RaycastHit hit, float now, float waveSpeed, float baseLife, float brightnessScale, bool isRedDot, float sizeScale = 1f)
         {
             float dist = hit.distance;
             float arrivalTime = now + dist / Mathf.Max(1f, waveSpeed);
@@ -556,7 +617,7 @@ namespace Yanki.Core
 
             float depth01 = Mathf.Clamp01(dist / maxColorDepth);
             float sizeDistFactor = Mathf.Lerp(0.76f, 1.88f, Mathf.Clamp01(dist / 28f));
-            float size = baseDotSize * sizeDistFactor * targetSize;
+            float size = baseDotSize * sizeDistFactor * targetSize * sizeScale;
             float life = baseLife * Mathf.Lerp(1.10f, 0.78f, Mathf.Clamp01(dist / 32f));
 
             _pendingHits.Add(new PendingHit

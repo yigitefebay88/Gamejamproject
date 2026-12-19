@@ -7,16 +7,19 @@ namespace Yanki.Player
 {
     /// <summary>
     /// Owl Repellent Spray triggered with Left Click.
-    /// Emits pressurized mint-cyan mist dots and sends the owl fleeing back to its nest on hit.
+    /// Fires a short, very dense forward echolocation cone (same shape as the F shout,
+    /// but confined to a few metres) and sends the owl fleeing back to its nest on hit.
     /// </summary>
     public class OwlRepellentSpray : MonoBehaviour
     {
         [Header("Spray Tuning")]
-        public float range = 8.4f;
-        public float coneHalfAngle = 28f;
+        public float range = 6.2f;
+        public float coneHalfAngle = 31f;
         public float drainRate = 0.42f;
         public float rechargeRate = 0.28f;
         public float rechargeDelay = 0.55f;
+        public float pulseInterval = 0.22f;
+        public float mistInterval = 0.05f;
 
         public float Charge01 { get; private set; } = 1f;
         public bool IsSpraying { get; private set; }
@@ -27,6 +30,7 @@ namespace Yanki.Player
         private Camera _cam;
         private float _rechargeCooldown;
         private float _mistTickTimer;
+        private float _pulseTickTimer;
         private float _owlHitTick;
 
         public void Initialize(Camera cam, Transform nozzle)
@@ -42,6 +46,7 @@ namespace Yanki.Player
             IsSpraying = false;
             _rechargeCooldown = 0f;
             _mistTickTimer = 0f;
+            _pulseTickTimer = 0f;
             _owlHitTick = 0f;
         }
 
@@ -56,12 +61,22 @@ namespace Yanki.Player
                 Charge01 = Mathf.Max(0f, Charge01 - drainRate * dt);
                 _rechargeCooldown = rechargeDelay;
 
+                Vector3 origin = _nozzle != null ? _nozzle.position : _cam.transform.position + _cam.transform.forward * 0.4f;
+
+                // Thick close-range mist shell every frame-ish tick
                 _mistTickTimer -= dt;
                 if (_mistTickTimer <= 0f)
                 {
-                    _mistTickTimer = 0.045f;
-                    Vector3 origin = _nozzle != null ? _nozzle.position : _cam.transform.position + _cam.transform.forward * 0.4f;
-                    SonarDotSystem.Instance?.EmitSprayMist(origin, _cam.transform.forward, range * 0.85f);
+                    _mistTickTimer = mistInterval;
+                    SonarDotSystem.Instance?.EmitSprayMistCloud(origin, range * 0.55f, 18);
+                }
+
+                // Dense short-radius radial pulse, throttled so the dot budget stays sane
+                _pulseTickTimer -= dt;
+                if (_pulseTickTimer <= 0f)
+                {
+                    _pulseTickTimer = pulseInterval;
+                    SonarDotSystem.Instance?.EmitSprayPulse(origin, _cam.transform.forward, _cam.transform.right, _cam.transform.up);
                 }
 
                 // Check cone hit against owl
@@ -90,10 +105,10 @@ namespace Yanki.Player
             Vector3 eye = _cam.transform.position;
             Vector3 toOwl = owl.CenterPosition - eye;
             float dist = toOwl.magnitude;
-            if (dist > range) return false;
+            if (dist > range + 1.15f) return false;
 
             float angle = Vector3.Angle(_cam.transform.forward, toOwl);
-            if (angle > coneHalfAngle) return false;
+            if (angle > coneHalfAngle + 8f) return false;
 
             if (Physics.Raycast(eye, toOwl.normalized, out RaycastHit hit, dist, ~0, QueryTriggerInteraction.Ignore))
             {

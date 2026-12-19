@@ -23,6 +23,11 @@ namespace Yanki.Enemies
         [Header("Swappable Visual Prefab (Optional)")]
         public GameObject customOwlPrefab;
 
+        [Header("Ground Clearance")]
+        public float minGroundClearance = 1.45f;
+        public float groundProbeUp = 6f;
+        public float groundProbeDown = 40f;
+
         [Header("AI Tuning")]
         public float patrolSpeed = 4.2f;
         public float chaseSpeed = 5.0f;
@@ -60,6 +65,7 @@ namespace Yanki.Enemies
         private Transform _rightWing;
         private PlayerController _player;
         private bool _active;
+        private static readonly RaycastHit[] _groundHits = new RaycastHit[24];
 
         public void Initialize(Vector3 nestHome, List<Vector3> patrolWaypoints, Material blackMat)
         {
@@ -105,6 +111,7 @@ namespace Yanki.Enemies
         public void ResetOwl()
         {
             transform.position = _nestHome;
+            ClampAboveGround();
             State = OwlState.Patrol;
             _patrolIndex = 0;
             _alertMemoryTimer = 0f;
@@ -372,6 +379,7 @@ namespace Yanki.Enemies
                             // Slight swoop pullback after striking
                             Vector3 away = (transform.position - _player.transform.position).normalized;
                             transform.position += away * 2.2f + Vector3.up * 1.2f;
+                            ClampAboveGround();
                             _alertMemoryTimer = 3.5f;
                         }
                     }
@@ -389,6 +397,7 @@ namespace Yanki.Enemies
                     if (_respawnTimer <= 0f)
                     {
                         transform.position = _respawnPosition;
+                        ClampAboveGround();
                         _patrolIndex = FindNearestPatrolIndex(_respawnPosition);
                         State = OwlState.Patrol;
                         _pingTimer = 2.4f;
@@ -417,6 +426,47 @@ namespace Yanki.Enemies
                 Quaternion look = Quaternion.LookRotation(flat.normalized, Vector3.up);
                 transform.rotation = Quaternion.Slerp(transform.rotation, look, 1f - Mathf.Exp(-5.5f * dt));
             }
+
+            ClampAboveGround();
+        }
+
+        /// <summary>
+        /// Keeps the owl from sinking into floors, ramps and ocean water.
+        /// Probes straight down, ignores its own collider, and lifts the owl to a minimum
+        /// clearance above the highest surface underneath it.
+        /// </summary>
+        private void ClampAboveGround()
+        {
+            Vector3 p = transform.position;
+
+            float floorY = _castleBounds.min.y;
+            Vector3 probeOrigin = new Vector3(p.x, p.y + groundProbeUp, p.z);
+            int count = Physics.RaycastNonAlloc(
+                probeOrigin,
+                Vector3.down,
+                _groundHits,
+                groundProbeUp + groundProbeDown,
+                ~0,
+                QueryTriggerInteraction.Ignore);
+
+            for (int i = 0; i < count; i++)
+            {
+                RaycastHit h = _groundHits[i];
+                if (h.collider == null) continue;
+                if (h.collider.GetComponentInParent<OwlEnemy>() == this) continue;
+                // Only surfaces below the owl count as floor, never ceilings above it.
+                if (h.point.y > p.y + 0.15f) continue;
+                if (h.point.y > floorY) floorY = h.point.y;
+            }
+
+            float minY = floorY + minGroundClearance;
+            if (p.y < minY) p.y = minY;
+
+            float maxY = _castleBounds.max.y - 0.6f;
+            if (maxY > minY && p.y > maxY) p.y = maxY;
+
+            if (p.y != transform.position.y)
+                transform.position = p;
         }
 
         private void UpdateWingAnimation(float dt)
