@@ -1347,7 +1347,7 @@ namespace Yanki.Levels.DarkNestLevel
                 return "KISIM 1/3: Açılan demir kapıdan geçip ilk hazineyi al";
             if (_exitUnlocked)
                 return "KISIM 3/3: Güney çıkış kapısından kaç!";
-            if (_stolenCount < 3)
+            if (_stolenCount < requiredTreasures)
                 return "KISIM 2/3: Salon ve kanatlardaki altın hazineleri topla";
             return "KISIM 3/3: Kuzey Taht Odası ve kanatlardan kalanları al";
         }

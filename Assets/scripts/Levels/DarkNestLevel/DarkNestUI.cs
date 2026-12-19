@@ -769,7 +769,7 @@ namespace Yanki.Levels.DarkNestLevel
             if (_sprayBarBg != null) _sprayBarBg.SetActive(visible);
             if (_hintText != null && visible)
             {
-                _hintText.text = "WASD: Yürü   ·   Shift: Koş   ·   Space: Zıpla   ·   Sol Tık: Sprey   ·   Esc: Duraklat";
+                _hintText.text = "F: Bağır & Aydınlat   ·   Q: 360° Yankı   ·   Sol Tık: Sprey   ·   WASD: Yürü   ·   Esc: Duraklat";
             }
         }
 
