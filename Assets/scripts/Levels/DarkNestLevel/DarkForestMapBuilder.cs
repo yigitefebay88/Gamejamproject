@@ -244,9 +244,130 @@ namespace Yanki.Levels.DarkNestLevel
             for (int i = 0; i < boulders.Length; i++)
             {
                 var b = boulders[i];
-                var rock = CreateSphere(props.transform, $"ForestBoulder_{i}", o + b.pos, 0.5f, _stoneMat, EchoSurfaceType.Environment, 1.12f);
-                rock.transform.localScale = b.scale;
+                // Ground boulders firmly in the soil (rock bottom is ~-0.24 * scale.y)
+                Vector3 groundedPos = new Vector3(b.pos.x, b.scale.y * 0.17f, b.pos.z);
+                var rock = CreateJaggedBoulder(props.transform, $"ForestBoulder_{i}", o + groundedPos, b.scale, i * 37 + 11, _stoneMat);
+                rock.transform.localRotation = Quaternion.Euler(0f, i * 53f, 0f);
+
+                // Small companion rock shard sitting flush on the forest floor beside the main boulder
+                Vector3 shardScale = b.scale * 0.42f;
+                Vector3 shardPos = new Vector3(
+                    groundedPos.x + (i % 2 == 0 ? 1f : -1f) * b.scale.x * 0.46f,
+                    shardScale.y * 0.16f,
+                    groundedPos.z + b.scale.z * 0.32f
+                );
+                var shard = CreateJaggedBoulder(props.transform, $"ForestBoulderShard_{i}", o + shardPos, shardScale, i * 71 + 5, _crackedStoneMat);
+                shard.transform.localRotation = Quaternion.Euler(4f, i * 97f, -4f);
             }
+        }
+
+        private static GameObject CreateJaggedBoulder(Transform parent, string name, Vector3 pos, Vector3 scale, int seed, Material mat)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.position = pos;
+            go.transform.localScale = scale;
+
+            Mesh rockMesh = BuildJaggedRockMesh(seed);
+            var mf = go.AddComponent<MeshFilter>();
+            mf.sharedMesh = rockMesh;
+
+            go.AddComponent<MeshRenderer>();
+
+            var mc = go.AddComponent<MeshCollider>();
+            mc.sharedMesh = rockMesh;
+            mc.convex = true;
+
+            ConfigureEchoRenderer(go, mat, EchoSurfaceType.Environment, 1.15f);
+            return go;
+        }
+
+        private static Mesh BuildJaggedRockMesh(int seed)
+        {
+            // Base icosahedron (12 vertices, 20 triangles)
+            float t = (1f + Mathf.Sqrt(5f)) * 0.5f;
+            var baseVerts = new List<Vector3>
+            {
+                new Vector3(-1f,  t, 0f).normalized, new Vector3( 1f,  t, 0f).normalized,
+                new Vector3(-1f, -t, 0f).normalized, new Vector3( 1f, -t, 0f).normalized,
+                new Vector3(0f, -1f,  t).normalized, new Vector3(0f,  1f,  t).normalized,
+                new Vector3(0f, -1f, -t).normalized, new Vector3(0f,  1f, -t).normalized,
+                new Vector3( t, 0f, -1f).normalized, new Vector3( t, 0f,  1f).normalized,
+                new Vector3(-t, 0f, -1f).normalized, new Vector3(-t, 0f,  1f).normalized,
+            };
+
+            int[] baseTris =
+            {
+                0,11,5, 0,5,1, 0,1,7, 0,7,10, 0,10,11,
+                1,5,9, 5,11,4, 11,10,2, 10,7,6, 7,1,8,
+                3,9,4, 3,4,2, 3,2,6, 3,6,8, 3,8,9,
+                4,9,5, 2,4,11, 6,2,10, 8,6,7, 9,8,1
+            };
+
+            // Subdivide once -> 80 crisp facets
+            var midCache = new Dictionary<long, int>();
+            var tris = new List<int>(240);
+            for (int i = 0; i < baseTris.Length; i += 3)
+            {
+                int a = baseTris[i];
+                int b = baseTris[i + 1];
+                int c = baseTris[i + 2];
+
+                int ab = GetMidpoint(a, b, baseVerts, midCache);
+                int bc = GetMidpoint(b, c, baseVerts, midCache);
+                int ca = GetMidpoint(c, a, baseVerts, midCache);
+
+                tris.Add(a); tris.Add(ab); tris.Add(ca);
+                tris.Add(b); tris.Add(bc); tris.Add(ab);
+                tris.Add(c); tris.Add(ca); tris.Add(bc);
+                tris.Add(ab); tris.Add(bc); tris.Add(ca);
+            }
+
+            // Displace vertices deterministically into craggy stone planes
+            float sx = seed * 0.37f;
+            float sy = seed * 0.71f;
+            float sz = seed * 1.13f;
+            for (int i = 0; i < baseVerts.Count; i++)
+            {
+                Vector3 n = baseVerts[i];
+                float noise =
+                    Mathf.Sin(n.x * 3.1f + sx) * 0.14f +
+                    Mathf.Cos(n.y * 4.3f + sy) * 0.12f +
+                    Mathf.Sin((n.z + n.x) * 5.2f + sz) * 0.09f;
+                float rad = 0.5f * (1f + noise);
+                Vector3 p = n * rad;
+                // Flatten underside slightly so boulders sit naturally in the soil
+                if (p.y < -0.24f) p.y = Mathf.Lerp(p.y, -0.24f, 0.65f);
+                baseVerts[i] = p;
+            }
+
+            // Split shared vertices for crisp flat-shaded stone faces
+            var flatVerts = new Vector3[tris.Count];
+            var flatTris = new int[tris.Count];
+            for (int i = 0; i < tris.Count; i++)
+            {
+                flatVerts[i] = baseVerts[tris[i]];
+                flatTris[i] = i;
+            }
+
+            var mesh = new Mesh { name = $"JaggedRock_{seed}" };
+            mesh.vertices = flatVerts;
+            mesh.triangles = flatTris;
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        private static int GetMidpoint(int i1, int i2, List<Vector3> verts, Dictionary<long, int> cache)
+        {
+            long key = i1 < i2 ? ((long)i1 << 32) | (uint)i2 : ((long)i2 << 32) | (uint)i1;
+            if (cache.TryGetValue(key, out int idx)) return idx;
+
+            Vector3 mid = ((verts[i1] + verts[i2]) * 0.5f).normalized;
+            idx = verts.Count;
+            verts.Add(mid);
+            cache[key] = idx;
+            return idx;
         }
 
         private void BuildCollapsedWellAndArch(Vector3 o)
