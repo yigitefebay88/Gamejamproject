@@ -17,8 +17,23 @@ namespace Yanki.Enemies
         public float catchupSpeed = 9.4f;
         public float catchupDistance = 24f;
         public float biteRadius = 3.2f;
-        public float minY = -10.4f;
-        public float maxY = -2.2f;
+        public float minY = -10.5f;
+        public float maxY = -1.5f;
+
+        [Header("Body Clearance")]
+        public float bodyRadius = 1.9f;
+        public float verticalClearance = 1.5f;
+        public float boundsPadding = 0.35f;
+
+        [Header("Obstacle Avoidance")]
+        public float avoidanceProbeDistance = 16f;
+        public float avoidanceProbeRadius = 1.7f;
+        public float avoidanceTurnRate = 3.2f;
+        public int avoidanceYawSteps = 6;
+        public float avoidanceYawStepDegrees = 18f;
+        public int avoidancePitchSteps = 2;
+        public float avoidancePitchStepDegrees = 22f;
+        public float avoidanceDeviationPenalty = 0.14f;
 
         public bool IsActive { get; private set; }
         public float DistanceToPlayer { get; private set; } = 999f;
@@ -35,6 +50,11 @@ namespace Yanki.Enemies
         private float _biteCooldown;
         private float _pingTimer = 1.4f;
         private bool _built;
+
+        private Bounds _arenaBounds;
+        private bool _hasArenaBounds;
+        private Vector3 _steerDir = Vector3.forward;
+        private static readonly RaycastHit[] _avoidHits = new RaycastHit[16];
 
         public void Initialize()
         {
@@ -54,8 +74,22 @@ namespace Yanki.Enemies
             transform.SetPositionAndRotation(startPos, startRot);
             _biteCooldown = 1.2f;
             _pingTimer = 0.8f;
+            _steerDir = startRot * Vector3.forward;
             DistanceToPlayer = _player != null ? Vector3.Distance(transform.position, _player.transform.position) : 999f;
             SetActive(true);
+        }
+
+        /// <summary>
+        /// Binds the whale to the underwater arena so it can never swim out of the canyon
+        /// or sink through the sea floor. Vertical limits are derived from the arena and
+        /// the body height, which keeps the whale able to follow the player's full swim range.
+        /// </summary>
+        public void SetArenaBounds(Bounds bounds)
+        {
+            _arenaBounds = bounds;
+            _hasArenaBounds = true;
+            minY = bounds.min.y + verticalClearance;
+            maxY = bounds.max.y - verticalClearance;
         }
 
         public void SetActive(bool active)
@@ -559,12 +593,17 @@ namespace Yanki.Enemies
 
             if (DistanceToPlayer > 0.25f)
             {
-                Vector3 dir = toPlayer / DistanceToPlayer;
-                Vector3 nextPos = transform.position + dir * (speed * dt);
-                nextPos.y = Mathf.Clamp(nextPos.y, minY, maxY);
-                transform.position = nextPos;
+                Vector3 desired = toPlayer / DistanceToPlayer;
 
-                Quaternion targetRot = Quaternion.LookRotation(dir, Vector3.up);
+                // Steer around rocks, canyon walls and the submarine instead of phasing through
+                Vector3 steer = ResolveSteerDirection(desired);
+                _steerDir = Vector3.Slerp(_steerDir, steer, 1f - Mathf.Exp(-avoidanceTurnRate * dt)).normalized;
+                if (_steerDir.sqrMagnitude < 0.01f) _steerDir = steer;
+
+                Vector3 nextPos = transform.position + _steerDir * (speed * dt);
+                transform.position = ClampToArena(nextPos);
+
+                Quaternion targetRot = Quaternion.LookRotation(_steerDir, Vector3.up);
                 transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, 1f - Mathf.Exp(-3.4f * dt));
             }
 
@@ -591,9 +630,99 @@ namespace Yanki.Enemies
                 if (DistanceToPlayer > 0.01f)
                 {
                     Vector3 back = (transform.position - target).normalized;
-                    transform.position += back * 7.5f;
+                    transform.position = ClampToArena(transform.position + back * 7.5f);
                 }
             }
+        }
+
+        /// <summary>
+        /// Keeps the whale inside the canyon and above the sea floor. Horizontal limits use
+        /// the body radius so the hull never pokes through a wall; vertical limits use the
+        /// body height so the belly never sinks into the ground.
+        /// </summary>
+        private Vector3 ClampToArena(Vector3 p)
+        {
+            if (_hasArenaBounds)
+            {
+                float pad = bodyRadius + boundsPadding;
+                p.x = Mathf.Clamp(p.x, _arenaBounds.min.x + pad, _arenaBounds.max.x - pad);
+                p.z = Mathf.Clamp(p.z, _arenaBounds.min.z + pad, _arenaBounds.max.z - pad);
+            }
+            p.y = Mathf.Clamp(p.y, minY, maxY);
+            return p;
+        }
+
+        /// <summary>
+        /// Picks the heading closest to the desired one that still has a clear swim path.
+        /// Candidates fan out in yaw and pitch; each is scored by free distance minus a
+        /// penalty for how far it deviates, so the whale slides past obstacles smoothly.
+        /// </summary>
+        private Vector3 ResolveSteerDirection(Vector3 desired)
+        {
+            if (desired.sqrMagnitude < 1e-4f) return desired;
+            desired.Normalize();
+
+            float bestScore = float.NegativeInfinity;
+            Vector3 best = desired;
+
+            Vector3 pitchAxis = Vector3.Cross(Vector3.up, desired);
+            if (pitchAxis.sqrMagnitude < 1e-4f) pitchAxis = Vector3.right;
+            pitchAxis.Normalize();
+
+            for (int yi = 0; yi <= avoidanceYawSteps; yi++)
+            {
+                float yaw = avoidanceYawStepDegrees * yi;
+                int sides = yi == 0 ? 1 : 2;
+                for (int ys = 0; ys < sides; ys++)
+                {
+                    float yawSigned = ys == 0 ? yaw : -yaw;
+                    for (int pi = -avoidancePitchSteps; pi <= avoidancePitchSteps; pi++)
+                    {
+                        float pitch = avoidancePitchStepDegrees * pi;
+                        Vector3 cand = Quaternion.AngleAxis(pitch, pitchAxis) * desired;
+                        cand = Quaternion.AngleAxis(yawSigned, Vector3.up) * cand;
+                        if (cand.sqrMagnitude < 1e-4f) continue;
+                        cand.Normalize();
+
+                        float free = ProbeFreeDistance(transform.position, cand);
+                        float score = free - Vector3.Angle(desired, cand) * avoidanceDeviationPenalty;
+                        if (score > bestScore)
+                        {
+                            bestScore = score;
+                            best = cand;
+                        }
+                    }
+                }
+            }
+
+            return best;
+        }
+
+        /// <summary>
+        /// Sphere-casts along a heading and returns the free distance before the first
+        /// solid surface. The whale's own parts and the player are ignored.
+        /// </summary>
+        private float ProbeFreeDistance(Vector3 origin, Vector3 dir)
+        {
+            int count = Physics.SphereCastNonAlloc(
+                origin,
+                avoidanceProbeRadius,
+                dir,
+                _avoidHits,
+                avoidanceProbeDistance,
+                ~0,
+                QueryTriggerInteraction.Ignore);
+
+            float nearest = avoidanceProbeDistance;
+            for (int i = 0; i < count; i++)
+            {
+                RaycastHit h = _avoidHits[i];
+                if (h.collider == null) continue;
+                if (h.collider.transform.IsChildOf(transform)) continue;
+                if (_player != null && h.collider.transform.IsChildOf(_player.transform)) continue;
+                if (h.distance < nearest) nearest = h.distance;
+            }
+            return nearest;
         }
     }
 }

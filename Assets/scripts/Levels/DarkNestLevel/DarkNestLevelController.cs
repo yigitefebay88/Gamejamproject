@@ -191,6 +191,7 @@ namespace Yanki.Levels.DarkNestLevel
             whaleGo.transform.SetParent(transform, false);
             _whale = whaleGo.AddComponent<WhaleEnemy>();
             _whale.Initialize();
+            _whale.SetArenaBounds(_ocean.OceanArenaBounds);
             _whale.OnWhaleBite += () =>
             {
                 _audio.PlayDamage();
