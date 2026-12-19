@@ -303,7 +303,7 @@ namespace Yanki.Levels.DarkNestLevel
 
         private void BuildLevelSelectPanel(Transform root, DarkNestLevelController controller)
         {
-            _levelSelectPanel = CreateCardPanel(root, "LevelSelectPanel", new Vector2(820, 520));
+            _levelSelectPanel = CreateCardPanel(root, "LevelSelectPanel", new Vector2(820, 580));
             _levelSelectPanel.SetActive(false);
 
             var header = CreateText(_levelSelectPanel.transform, "Header", "BÖLÜM SEÇ", 38, FontStyle.Bold, IceBlue, TextAnchor.MiddleCenter);
