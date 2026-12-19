@@ -503,18 +503,23 @@ namespace Yanki.Levels.DarkNestLevel
             // Directional guide arrow (top-center) when iron portcullis / exit opens
             _guideArrowGroup = CreatePanel(_hudPanel.transform, "GuideArrowGroup", new Color(0f, 0f, 0f, 0f));
             _guideArrowGroup.GetComponent<Image>().raycastTarget = false;
-            SetRect(_guideArrowGroup.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(240, 110), new Vector2(0, -24));
+            SetRect(_guideArrowGroup.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(260, 124), new Vector2(0, -24));
+
+            // Dark plate behind the arrow so it stays readable over bright water and dark rock alike.
+            var arrowPlate = CreatePanel(_guideArrowGroup.transform, "ArrowPlate", new Color(0.02f, 0.06f, 0.11f, 0.74f));
+            arrowPlate.GetComponent<Image>().raycastTarget = false;
+            SetRect(arrowPlate.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(252, 118), Vector2.zero);
 
             var arrowRotateGo = new GameObject("ArrowRotator");
             arrowRotateGo.transform.SetParent(_guideArrowGroup.transform, false);
             _guideArrowRotator = arrowRotateGo.AddComponent<RectTransform>();
-            SetRect(_guideArrowRotator, new Vector2(0.5f, 0.65f), new Vector2(0.5f, 0.65f), new Vector2(54, 54), Vector2.zero);
+            SetRect(_guideArrowRotator, new Vector2(0.5f, 0.66f), new Vector2(0.5f, 0.66f), new Vector2(64, 64), Vector2.zero);
 
-            var arrowGlyph = CreateText(arrowRotateGo.transform, "ArrowGlyph", "▲", 42, FontStyle.Bold, SprayTeal, TextAnchor.MiddleCenter);
-            SetRect(arrowGlyph.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(54, 54), Vector2.zero);
+            var arrowGlyph = CreateText(arrowRotateGo.transform, "ArrowGlyph", "▲", 54, FontStyle.Bold, new Color(0.55f, 1.0f, 0.95f, 1f), TextAnchor.MiddleCenter);
+            SetRect(arrowGlyph.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(64, 64), Vector2.zero);
 
-            _guideArrowLabel = CreateText(_guideArrowGroup.transform, "ArrowLabel", "KAPI · 10 m", 17, FontStyle.Bold, SprayTeal, TextAnchor.MiddleCenter);
-            SetRect(_guideArrowLabel.rectTransform, new Vector2(0.5f, 0.14f), new Vector2(0.5f, 0.14f), new Vector2(240, 28), Vector2.zero);
+            _guideArrowLabel = CreateText(_guideArrowGroup.transform, "ArrowLabel", "KAPI · 10 m", 19, FontStyle.Bold, new Color(0.74f, 1.0f, 0.96f, 1f), TextAnchor.MiddleCenter);
+            SetRect(_guideArrowLabel.rectTransform, new Vector2(0.5f, 0.13f), new Vector2(0.5f, 0.13f), new Vector2(252, 30), Vector2.zero);
             _guideArrowGroup.SetActive(false);
 
             // Directional threat indicator: a chevron orbiting the crosshair that points at the

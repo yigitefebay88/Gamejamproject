@@ -56,6 +56,10 @@ namespace Yanki.Levels.DarkNestLevel
         private const string PrefBestTime = "Yanki_BestTime";
         private const string PrefUnlockedChapter = "Yanki_UnlockedChapter";
 
+        [Header("Test")]
+        [Tooltip("Test icin tum bolumleri acik tutar. Yayina cikmadan once kapat.")]
+        public bool unlockAllChapters = true;
+
         private int _unlockedChapter = 1;
 
         private int _currentChapter = 1;
@@ -137,7 +141,9 @@ namespace Yanki.Levels.DarkNestLevel
                 _audio.ToggleMute();
 
             _bestTime = PlayerPrefs.GetFloat(PrefBestTime, -1f);
-            _unlockedChapter = Mathf.Clamp(PlayerPrefs.GetInt(PrefUnlockedChapter, 1), 1, 4);
+            _unlockedChapter = unlockAllChapters
+                ? 4
+                : Mathf.Clamp(PlayerPrefs.GetInt(PrefUnlockedChapter, 1), 1, 4);
 
             // Sonar Point Cloud System
             var sonarGo = new GameObject("SonarDotSystem");
@@ -485,7 +491,7 @@ namespace Yanki.Levels.DarkNestLevel
 
         public void StartUnlockedChapter(int chapter)
         {
-            if (chapter > _unlockedChapter) return;
+            if (!unlockAllChapters && chapter > _unlockedChapter) return;
             if (chapter == 1) StartForestChapter();
             else if (chapter == 2) StartTowerChapter();
             else if (chapter == 3) StartCastleChapter();
@@ -1491,6 +1497,15 @@ namespace Yanki.Levels.DarkNestLevel
                 bool ranPastZone = inDiveZone && _player.transform.position.z > _ocean.ParkourEndZ + 2.8f;
 
                 if (fellIntoZone || ranPastZone)
+                {
+                    _diveDropPosition = _player.transform.position;
+                    _transitionRoutine = StartCoroutine(DiveIntoOceanRoutine());
+                    return;
+                }
+
+                // The parkour floats over open water with no floor: any fall into the sea drops the
+                // player underwater instead of bouncing them back up onto the planks.
+                if (_player.transform.position.y < -0.35f)
                 {
                     _diveDropPosition = _player.transform.position;
                     _transitionRoutine = StartCoroutine(DiveIntoOceanRoutine());

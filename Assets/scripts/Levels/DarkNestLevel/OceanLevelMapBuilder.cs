@@ -80,7 +80,8 @@ namespace Yanki.Levels.DarkNestLevel
             float backPad = WhaleSpawnPad + WhaleLeadDistance;
             float x = Mathf.Clamp(dropPosition.x, arena.min.x + DiveEntrySidePad, arena.max.x - DiveEntrySidePad);
             float z = Mathf.Clamp(dropPosition.z, arena.min.z + backPad, arena.max.z - DiveEntrySidePad);
-            float y = Mathf.Clamp(arena.center.y, arena.min.y + 2f, arena.max.y - 2f);
+            // Start just under the surface so the dive reads as a plunge, not a fall into the abyss.
+            float y = Mathf.Clamp(arena.max.y - 3.6f, arena.min.y + 2f, arena.max.y - 3.6f);
             return new Vector3(x, y, z);
         }
 

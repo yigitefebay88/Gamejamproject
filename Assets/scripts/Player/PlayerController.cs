@@ -33,7 +33,7 @@ namespace Yanki.Player
         public float swimSprintSpeed = 10.6f;
         public float swimVerticalSpeed = 5.4f;
         public float swimMinY = -11.2f;
-        public float swimMaxY = -1.6f;
+        public float swimMaxY = -3.4f;
 
         public int Health { get; private set; }
         public bool SwimmingEnabled { get; set; }
