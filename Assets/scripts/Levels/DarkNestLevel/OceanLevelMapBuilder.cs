@@ -61,7 +61,15 @@ namespace Yanki.Levels.DarkNestLevel
             PlayerSpawnYaw = 0f; // Looking north (+Z) over the parkour toward the open sea; turn around to see the castle!
             ParkourEndZ = o.z - 4.0f;
             UnderwaterEntryPosition = o + new Vector3(0f, -6.0f, 2.5f);
-            WhaleSpawnPosition = o + new Vector3(0f, -5.8f, -15.5f);
+            // Spawn the whale behind the player but strictly inside the arena. WhaleEnemy clamps
+            // itself to OceanArenaBounds every frame, so a spawn outside them would snap the
+            // whale forward on the first tick instead of starting the chase from behind.
+            Vector3 whaleSpawn = o + new Vector3(0f, -5.8f, -6.0f);
+            float spawnPad = 3.0f; // body radius + bounds padding used by WhaleEnemy.ClampToArena
+            whaleSpawn.x = Mathf.Clamp(whaleSpawn.x, OceanArenaBounds.min.x + spawnPad, OceanArenaBounds.max.x - spawnPad);
+            whaleSpawn.z = Mathf.Clamp(whaleSpawn.z, OceanArenaBounds.min.z + spawnPad, OceanArenaBounds.max.z - spawnPad);
+            whaleSpawn.y = Mathf.Clamp(whaleSpawn.y, OceanArenaBounds.min.y + 1.5f, OceanArenaBounds.max.y - 1.5f);
+            WhaleSpawnPosition = whaleSpawn;
             SubmarinePosition = o + new Vector3(0f, -6.2f, 91.5f);
         }
 
