@@ -47,8 +47,18 @@ namespace Yanki.Core
         public float maxColorDepth = 36f;
         public float baseDotSize = 0.092f;
 
+        [Header("Threat Tint")]
+        public float maxRedDotRatio = 0.16f;
+        public float redDotRamp = 0.45f;
+
         public float ThreatBlend01 => _owlProximity01;
         public bool IsThreatInView => _owlProximity01 > 0.35f;
+
+        /// <summary>
+        /// Only a small slice of the echo cloud ever turns crimson, so a nearby threat
+        /// reads as red accents inside a blue scene instead of flooding the screen.
+        /// </summary>
+        private float RedDotChance => Mathf.Min(maxRedDotRatio, _owlProximity01 * redDotRamp);
 
         private struct DotData
         {
@@ -245,7 +255,7 @@ namespace Yanki.Core
 
         public PulseReport EmitShoutPulse(Vector3 origin, Vector3 forward, Vector3 right, Vector3 up)
         {
-            float redChance = _owlProximity01;
+            float redChance = RedDotChance;
 
             float now = Time.time;
             float halfRad = shoutConeDegrees * 0.5f * Mathf.Deg2Rad;
@@ -296,7 +306,7 @@ namespace Yanki.Core
 
         public PulseReport EmitWideBurst(Vector3 origin, Vector3 right)
         {
-            float redChance = _owlProximity01;
+            float redChance = RedDotChance;
 
             float now = Time.time;
             const float goldenAngle = 2.39996323f;
@@ -344,7 +354,7 @@ namespace Yanki.Core
                 float a = (i / 16f) * Mathf.PI * 2f + Random.Range(-0.15f, 0.15f);
                 float rad = Random.Range(0.25f, 1.35f);
                 Vector3 p = footPos + new Vector3(Mathf.Cos(a) * rad, 0.05f, Mathf.Sin(a) * rad);
-                bool isRed = Random.value < _owlProximity01;
+                bool isRed = Random.value < RedDotChance;
                 SpawnCustomDot(p, EvaluateDepthColor(rad / maxColorDepth, EchoSurfaceType.Environment, isRed), baseDotSize * 0.72f, 2.2f, 0.85f, now);
             }
         }
@@ -377,7 +387,7 @@ namespace Yanki.Core
         /// </summary>
         public PulseReport EmitSprayPulse(Vector3 origin, Vector3 forward, Vector3 right, Vector3 up)
         {
-            float redChance = _owlProximity01;
+            float redChance = RedDotChance;
             float now = Time.time;
             float halfRad = sprayPulseConeDegrees * 0.5f * Mathf.Deg2Rad;
             float cosMax = Mathf.Cos(halfRad);

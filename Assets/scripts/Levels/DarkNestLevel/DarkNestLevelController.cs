@@ -924,6 +924,7 @@ namespace Yanki.Levels.DarkNestLevel
                 _audio.IsMuted,
                 _player.HasMoved && _player.HasShouted && _player.HasSprayed
             );
+            UpdateThreatIndicator(_owl != null ? _owl.transform : null, "BAYKUŞ");
         }
 
         private void UpdateForestChapter()
@@ -1081,6 +1082,32 @@ namespace Yanki.Levels.DarkNestLevel
             label = $"{prefix} · {dist:F0} m";
         }
 
+        private void UpdateThreatIndicator(Transform threat, string label)
+        {
+            if (_ui == null) return;
+
+            if (threat == null)
+            {
+                _ui.SetThreatIndicator(false, 0f, 0f, 0f, label);
+                return;
+            }
+
+            Vector3 to = threat.position - _player.transform.position;
+            float dist = to.magnitude;
+
+            Vector3 flat = new Vector3(to.x, 0f, to.z);
+            float angle = 0f;
+            if (flat.sqrMagnitude > 0.001f)
+            {
+                Vector3 fwd = _mainCam.transform.forward;
+                fwd.y = 0f;
+                if (fwd.sqrMagnitude < 0.001f) fwd = Vector3.forward;
+                angle = -Vector3.SignedAngle(fwd.normalized, flat.normalized, Vector3.up);
+            }
+
+            _ui.SetThreatIndicator(true, angle, dist, _sonar.ThreatBlend01, label);
+        }
+
         private void HandleKeypadKeyboardInput(Keyboard kb)
         {
             if (kb.digit0Key.wasPressedThisFrame || kb.numpad0Key.wasPressedThisFrame) AppendCodeDigit(0);
@@ -1207,6 +1234,7 @@ namespace Yanki.Levels.DarkNestLevel
                     _player.HasMoved
                 );
                 _ui.SetOceanParkourHudMode();
+                _ui.SetThreatIndicator(false, 0f, 0f, 0f, "");
                 return;
             }
 
@@ -1250,6 +1278,7 @@ namespace Yanki.Levels.DarkNestLevel
                 _player.HasMoved
             );
             _ui.SetUnderwaterHudMode(whaleDist, distToSub);
+            UpdateThreatIndicator(_whale != null ? _whale.transform : null, "BALİNA");
         }
 
         private IEnumerator DiveIntoOceanRoutine()
@@ -1452,6 +1481,7 @@ namespace Yanki.Levels.DarkNestLevel
                 _player.HasMoved && _player.HasShouted
             );
             _ui.SetTowerHudMode(_brokenSealsCount, _tower.Seals.Count);
+            UpdateThreatIndicator(_owl != null ? _owl.transform : null, "BAYKUŞ");
         }
     }
 }

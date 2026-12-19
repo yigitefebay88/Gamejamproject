@@ -48,7 +48,6 @@ namespace Yanki.Levels.DarkNestLevel
         private Text _settingsBestTimeText;
         private Button _resetRecordBtn;
 
-        private Image _threatFlashOverlay;
         private Image _damageFlashOverlay;
         private Image _fadeOverlay;
         private Text _objectiveText;
@@ -69,6 +68,12 @@ namespace Yanki.Levels.DarkNestLevel
         private Image _shoutBarFill;
         private Image _burstBarFill;
         private Image _sprayBarFill;
+
+        private GameObject _threatIndicatorGroup;
+        private RectTransform _threatIndicatorRotator;
+        private Text _threatIndicatorGlyph;
+        private Text _threatIndicatorLabel;
+        private Image _threatMeterFill;
 
         private float _hintAlpha = 1f;
         private float _damageFlash;
@@ -140,10 +145,6 @@ namespace Yanki.Levels.DarkNestLevel
 
         private void BuildOverlays(Transform root)
         {
-            var threatGo = CreatePanel(root, "ThreatOverlay", new Color(0.85f, 0.05f, 0.05f, 0f));
-            _threatFlashOverlay = threatGo.GetComponent<Image>();
-            _threatFlashOverlay.raycastTarget = false;
-
             var dmgGo = CreatePanel(root, "DamageOverlay", new Color(1f, 0.05f, 0.05f, 0f));
             _damageFlashOverlay = dmgGo.GetComponent<Image>();
             _damageFlashOverlay.raycastTarget = false;
@@ -516,6 +517,26 @@ namespace Yanki.Levels.DarkNestLevel
             SetRect(_guideArrowLabel.rectTransform, new Vector2(0.5f, 0.14f), new Vector2(0.5f, 0.14f), new Vector2(240, 28), Vector2.zero);
             _guideArrowGroup.SetActive(false);
 
+            // Directional threat indicator: a chevron orbiting the crosshair that points at the
+            // owl/whale, plus a thin proximity meter. Replaces the old full-screen red wash.
+            _threatIndicatorGroup = CreatePanel(_hudPanel.transform, "ThreatIndicator", new Color(0f, 0f, 0f, 0f));
+            _threatIndicatorGroup.GetComponent<Image>().raycastTarget = false;
+            SetRect(_threatIndicatorGroup.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(220, 220), Vector2.zero);
+
+            var threatRotateGo = new GameObject("ThreatRotator");
+            threatRotateGo.transform.SetParent(_threatIndicatorGroup.transform, false);
+            _threatIndicatorRotator = threatRotateGo.AddComponent<RectTransform>();
+            SetRect(_threatIndicatorRotator, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(220, 220), Vector2.zero);
+
+            _threatIndicatorGlyph = CreateText(threatRotateGo.transform, "ThreatGlyph", "▲", 30, FontStyle.Bold, ThreatRed, TextAnchor.MiddleCenter);
+            SetRect(_threatIndicatorGlyph.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(40, 40), new Vector2(0, -14));
+
+            _threatMeterFill = CreateBar(_threatIndicatorGroup.transform, "ThreatMeter", new Vector2(0.5f, 0.5f), new Vector2(120, 5), new Vector2(0, -46), ThreatRed);
+
+            _threatIndicatorLabel = CreateText(_threatIndicatorGroup.transform, "ThreatLabel", "", 15, FontStyle.Bold, ThreatRed, TextAnchor.MiddleCenter);
+            SetRect(_threatIndicatorLabel.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(260, 24), new Vector2(0, -68));
+            _threatIndicatorGroup.SetActive(false);
+
             // Bottom fading controls hint
             var hintGo = new GameObject("HintGroup");
             hintGo.transform.SetParent(_hudPanel.transform, false);
@@ -694,6 +715,49 @@ namespace Yanki.Levels.DarkNestLevel
                 _fadeOverlay.color = new Color(0f, 0f, 0f, Mathf.Clamp01(alpha));
         }
 
+        /// <summary>
+        /// Directional threat readout: a chevron orbiting the crosshair that points at the
+        /// owl/whale, a thin proximity meter and a distance label. Replaces the old
+        /// full-screen red wash so the scene keeps its blue sonar look.
+        /// </summary>
+        public void SetThreatIndicator(bool visible, float angleDeg, float distance, float strength01, string label)
+        {
+            if (_threatIndicatorGroup == null) return;
+
+            if (!visible)
+            {
+                if (_threatIndicatorGroup.activeSelf) _threatIndicatorGroup.SetActive(false);
+                return;
+            }
+
+            if (!_threatIndicatorGroup.activeSelf) _threatIndicatorGroup.SetActive(true);
+
+            float s = Mathf.Clamp01(strength01);
+            Color threatCol = Color.Lerp(new Color(1.0f, 0.72f, 0.28f, 1f), ThreatRed, s);
+
+            if (_threatIndicatorRotator != null)
+                _threatIndicatorRotator.localRotation = Quaternion.Euler(0f, 0f, angleDeg);
+
+            if (_threatIndicatorGlyph != null)
+            {
+                float pulse = 0.62f + 0.38f * Mathf.Sin(Time.time * Mathf.Lerp(3.5f, 9f, s));
+                _threatIndicatorGlyph.color = new Color(threatCol.r, threatCol.g, threatCol.b, pulse);
+                _threatIndicatorGlyph.rectTransform.localScale = Vector3.one * Mathf.Lerp(0.85f, 1.25f, s);
+            }
+
+            if (_threatMeterFill != null)
+            {
+                _threatMeterFill.fillAmount = s;
+                _threatMeterFill.color = threatCol;
+            }
+
+            if (_threatIndicatorLabel != null)
+            {
+                _threatIndicatorLabel.text = $"{label} · {distance:F0} m";
+                _threatIndicatorLabel.color = new Color(threatCol.r, threatCol.g, threatCol.b, 0.55f + 0.45f * s);
+            }
+        }
+
         public void SetChapterHudMode(bool isForest)
         {
             bool showCastle = !isForest;
@@ -706,6 +770,7 @@ namespace Yanki.Levels.DarkNestLevel
             if (_burstBarFill != null) _burstBarFill.transform.parent.gameObject.SetActive(showCastle);
             if (_sprayLabelText != null) _sprayLabelText.gameObject.SetActive(showCastle);
             if (_sprayBarBg != null) _sprayBarBg.SetActive(showCastle);
+            if (_threatIndicatorGroup != null && !showCastle) _threatIndicatorGroup.SetActive(false);
             if (_hintText != null)
             {
                 _hintText.text = isForest
@@ -735,8 +800,8 @@ namespace Yanki.Levels.DarkNestLevel
             if (state == LevelState.Playing) _hintAlpha = 1f;
             if (state != LevelState.Playing)
             {
-                _threatFlashOverlay.color = new Color(0.85f, 0.05f, 0.05f, 0f);
                 _damageFlashOverlay.color = new Color(1f, 0.05f, 0.05f, 0f);
+                if (_threatIndicatorGroup != null) _threatIndicatorGroup.SetActive(false);
             }
         }
 
@@ -841,10 +906,6 @@ namespace Yanki.Levels.DarkNestLevel
             _crosshairDot.color = new Color(activeAccent.r, activeAccent.g, activeAccent.b, 0.72f);
             _shoutBarFill.color = shoutReady01 >= 0.99f ? activeAccent : new Color(0.25f, 0.45f, 0.75f, 0.45f);
             _burstBarFill.color = burstReady01 >= 0.99f ? Color.Lerp(SonarBlue, ThreatRed, threatBlend01) : new Color(0.2f, 0.35f, 0.65f, 0.4f);
-
-            // Subtle edge glow only when owl is genuinely close
-            float overlayAlpha = Mathf.Clamp01((threatBlend01 - 0.35f) / 0.65f) * 0.12f;
-            _threatFlashOverlay.color = new Color(0.85f, 0.04f, 0.04f, overlayAlpha);
 
             if (_damageFlash > 0f)
             {
