@@ -121,10 +121,10 @@ namespace Yanki.Levels.DarkNestLevel
                 int segs = 16;
                 for (int s = 0; s < segs; s++)
                 {
-                    // Leave a clear landing opening for the ramp arriving from below
-                    if (f == 0 && (s == 2 || s == 3)) continue;
-                    if (f == 1 && (s == 9 || s == 10)) continue;
-                    if (f == 2 && (s == 5 || s == 6)) continue;
+                    // Leave a 45-degree landing opening for the ramp arriving from below (>= 2.75m headroom everywhere)
+                    if (f == 0 && (s == 1 || s == 2)) continue;    // Ramp 0->1 arrives at 58° onto Deck_3 (67.5°)
+                    if (f == 1 && (s == 8 || s == 9)) continue;    // Ramp 1->2 arrives at 228° onto Deck_10 (225°)
+                    if (f == 2 && (s == 15 || s == 0)) continue;   // Ramp 2->3 arrives at 28° onto Deck_1 (22.5°)
 
                     float ang = (s / (float)segs) * Mathf.PI * 2f;
                     float midR = 11.4f;
@@ -135,9 +135,9 @@ namespace Yanki.Levels.DarkNestLevel
             }
 
             // Three wide, gentle spiral ramps connecting Floor 0 -> 1 -> 2 -> 3
-            BuildSpiralRamp(tiers.transform, "Ramp_0_to_1", o, 0f, 7.5f, 11.4f, -75f, 56f, blackMat);
-            BuildSpiralRamp(tiers.transform, "Ramp_1_to_2", o, 7.5f, 15.0f, 11.4f, 95f, 220f, blackMat);
-            BuildSpiralRamp(tiers.transform, "Ramp_2_to_3", o, 15.0f, 22.5f, 11.4f, 355f, 485f, blackMat);
+            BuildSpiralRamp(tiers.transform, "Ramp_0_to_1", o, 0f, 7.5f, 11.4f, -75f, 58f, blackMat);
+            BuildSpiralRamp(tiers.transform, "Ramp_1_to_2", o, 7.5f, 15.0f, 11.4f, 95f, 228f, blackMat);
+            BuildSpiralRamp(tiers.transform, "Ramp_2_to_3", o, 15.0f, 22.5f, 11.4f, 255f, 388f, blackMat);
         }
 
         private void BuildSpiralRamp(Transform parent, string name, Vector3 o, float startY, float endY, float radius, float startDeg, float endDeg, Material blackMat)

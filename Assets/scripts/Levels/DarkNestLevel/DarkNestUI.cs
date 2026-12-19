@@ -158,7 +158,7 @@ namespace Yanki.Levels.DarkNestLevel
             _menuBestTimeText = CreateText(_titlePanel.transform, "BestTimeBadge", "EN İYİ SÜRE: --:--", 18, FontStyle.Bold, GoldColor, TextAnchor.UpperLeft);
             SetRect(_menuBestTimeText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(360, 32), new Vector2(40, -32));
 
-            var chapterBadge = CreateText(_titlePanel.transform, "ChapterBadge", "3 BÖLÜMLÜ HİKÂYE", 15, FontStyle.Bold, new Color(0.50f, 0.82f, 1.0f, 0.72f), TextAnchor.UpperRight);
+            var chapterBadge = CreateText(_titlePanel.transform, "ChapterBadge", "4 BÖLÜMLÜ HİKÂYE", 15, FontStyle.Bold, new Color(0.50f, 0.82f, 1.0f, 0.72f), TextAnchor.UpperRight);
             SetRect(chapterBadge.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(320, 30), new Vector2(-40, -32));
 
             var clickHint = CreateText(_titlePanel.transform, "EchoClickHint", "Boşluğa tıkla veya F'ye bas: Şatoda yankı yay", 16, FontStyle.Italic, new Color(0.55f, 0.88f, 1.0f, 0.62f), TextAnchor.LowerCenter);
@@ -216,7 +216,7 @@ namespace Yanki.Levels.DarkNestLevel
             divider.GetComponent<Image>().raycastTarget = false;
             SetRect(divider.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(680, 2), new Vector2(0, -86));
 
-            AddGuideRow(_howToPlayPanel.transform, "AMAÇ", "1: Ormandan geçip kuyuya düş · 2: Çan Kulesi'nde 3 mührü kır · 3: Şatodaki 5 hazineyi çalıp kaç!", -130, GoldColor);
+            AddGuideRow(_howToPlayPanel.transform, "AMAÇ", "1: Orman · 2: Çan Kulesi · 3: Şato · 4: Okyanus'taki işaret fenerlerini yakıp tekneyle kaç!", -130, GoldColor);
             AddGuideRow(_howToPlayPanel.transform, "HAREKET", "WASD : Yürü   ·   Shift : Koş   ·   Space : Zıpla   ·   Fare : Bakış", -202, IceBlue);
             AddGuideRow(_howToPlayPanel.transform, "YANKI", "F : İleri uzun yankı   ·   Q : 360° geniş yankı   ·   Adımlar küçük halka yayar", -268, IceBlue);
             AddGuideRow(_howToPlayPanel.transform, "TEHDİT", "Baykuş yaklaştıkça yaydığın mavi noktaların yerine kırmızı noktalar çıkar.", -334, ThreatRed);
@@ -565,6 +565,12 @@ namespace Yanki.Levels.DarkNestLevel
                 _treasureText.text = $"ZİNCİR MÜHÜRÜ: {brokenSeals} / {totalSeals}";
         }
 
+        public void SetOceanHudMode(int litBeacons, int totalBeacons)
+        {
+            if (_treasureText != null)
+                _treasureText.text = $"İŞARET FENERİ: {litBeacons} / {totalBeacons}";
+        }
+
         public void SetBlackFade(float alpha)
         {
             if (_fadeOverlay != null)
@@ -631,7 +637,7 @@ namespace Yanki.Levels.DarkNestLevel
 
         public void SetEndScreen(bool victory, float elapsed, int stolen, int total, int shouts, float bestTime, bool isNewRecord)
         {
-            _endTitleText.text = victory ? "ŞATODAN KAÇTIN!" : "PRENS BAYKUŞA YAKALANDIN!";
+            _endTitleText.text = victory ? "OKYANUSTAN KAÇTIN!" : "PRENS BAYKUŞA YAKALANDIN!";
             _endTitleText.color = victory ? GoldColor : ThreatRed;
 
             string recordLine = victory

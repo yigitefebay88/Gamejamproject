@@ -18,6 +18,7 @@ namespace Yanki.Levels.DarkNestLevel
         private AudioSource _spraySource;
         private AudioSource _ambienceSource;
         private AudioSource _tensionSource;
+        private AudioSource _oceanSurfSource;
 
         private AudioClip _humanShoutClip;
         private AudioClip _wideShoutClip;
@@ -35,6 +36,8 @@ namespace Yanki.Levels.DarkNestLevel
         private AudioClip _landingThudClip;
         private AudioClip _giantBellClip;
         private AudioClip _chainBreakClip;
+        private AudioClip _oceanSurfClip;
+        private AudioClip _oceanSplashClip;
         private AudioClip _ambienceClip;
         private AudioClip _tensionClip;
 
@@ -47,6 +50,7 @@ namespace Yanki.Levels.DarkNestLevel
             _spraySource = CreateSource(true, 0.45f);
             _ambienceSource = CreateSource(true, 0.20f);
             _tensionSource = CreateSource(true, 0f);
+            _oceanSurfSource = CreateSource(true, 0.34f);
 
             _humanShoutClip = BuildVocalShoutClip("HumanShout", 0.32f, 220f, 340f, 260f, 0.65f);
             _wideShoutClip = BuildVocalShoutClip("WideShout", 0.44f, 180f, 290f, 195f, 0.72f);
@@ -63,6 +67,8 @@ namespace Yanki.Levels.DarkNestLevel
             _landingThudClip = BuildThudClip("LandingThud", 0.52f);
             _giantBellClip = BuildGiantBellClip("GiantBell", 3.6f);
             _chainBreakClip = BuildRockCrackClip("ChainBreak", 0.62f);
+            _oceanSurfClip = BuildOceanSurfLoopClip("OceanSurf", 6.0f);
+            _oceanSplashClip = BuildRockCrackClip("OceanSplash", 0.55f);
             _victoryChord = BuildChimeClip("VictoryChord", 1.9f, new[] { 261.63f, 329.63f, 392f, 523.25f, 659.25f });
             _ambienceClip = BuildAmbienceClip("DarkAmbience", 6.0f);
             _tensionClip = BuildTensionLoopClip("TensionLoop", 2.0f);
@@ -73,6 +79,15 @@ namespace Yanki.Levels.DarkNestLevel
 
             _tensionSource.clip = _tensionClip;
             _tensionSource.Play();
+
+            _oceanSurfSource.clip = _oceanSurfClip;
+        }
+
+        public void SetOceanAmbience(bool active)
+        {
+            if (_oceanSurfSource == null) return;
+            if (active && !_oceanSurfSource.isPlaying) _oceanSurfSource.Play();
+            else if (!active && _oceanSurfSource.isPlaying) _oceanSurfSource.Stop();
         }
 
         private AudioSource CreateSource(bool loop, float vol)
@@ -247,6 +262,22 @@ namespace Yanki.Levels.DarkNestLevel
             _echoSource.PlayOneShot(_treasureChime, 0.55f);
         }
 
+        public void PlayOceanSplash()
+        {
+            if (IsMuted) return;
+            _sfxSource.panStereo = 0f;
+            _sfxSource.pitch = 0.78f;
+            _sfxSource.PlayOneShot(_oceanSplashClip, 0.88f);
+        }
+
+        public void PlayBeaconIgnite()
+        {
+            if (IsMuted) return;
+            _sfxSource.panStereo = 0f;
+            _sfxSource.pitch = 1.05f;
+            _sfxSource.PlayOneShot(_unlockChime, 0.65f);
+        }
+
         private AudioClip BuildVocalShoutClip(string name, float duration, float fStart, float fPeak, float fEnd, float amp)
         {
             int samples = Mathf.CeilToInt(duration * SampleRate);
@@ -412,6 +443,28 @@ namespace Yanki.Levels.DarkNestLevel
                 float thud = Mathf.Exp(-Mathf.Pow((t - 0.92f) / 0.032f, 2f)) * Mathf.Sin(t * Mathf.PI * 2f * 78f) * 0.65f;
                 float env = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / 0.08f)) * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((1f - t) / 0.12f));
                 data[i] = Mathf.Clamp((scrape * 0.55f + metallic * 0.55f) * env + thud, -0.95f, 0.95f);
+            }
+
+            var clip = AudioClip.Create(name, samples, 1, SampleRate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private AudioClip BuildOceanSurfLoopClip(string name, float duration)
+        {
+            int samples = Mathf.CeilToInt(duration * SampleRate);
+            float[] data = new float[samples];
+            var rng = new System.Random(108);
+            float lp = 0f;
+
+            for (int i = 0; i < samples; i++)
+            {
+                float t = i / (float)samples;
+                float white = (float)rng.NextDouble() * 2f - 1f;
+                // Smooth swelling ocean waves crashing and receding every 3 seconds
+                float swell = 0.35f + 0.65f * Mathf.Pow(0.5f - 0.5f * Mathf.Cos(t * Mathf.PI * 4f), 1.4f);
+                lp = Mathf.Lerp(lp, white, Mathf.Lerp(0.018f, 0.085f, swell));
+                data[i] = Mathf.Clamp(lp * swell * 0.75f, -0.85f, 0.85f);
             }
 
             var clip = AudioClip.Create(name, samples, 1, SampleRate, false);
