@@ -18,8 +18,9 @@ namespace Yanki.Levels.DarkNestLevel
 
         public Vector3 PlayerSpawnPosition { get; private set; }
         public float PlayerSpawnYaw { get; private set; }
-        public Vector3 UnderwaterEntryPosition { get; private set; }
-        public Vector3 WhaleSpawnPosition { get; private set; }
+        private const float DiveEntrySidePad = 2.0f;
+        private const float WhaleSpawnPad = 3.0f; // body radius + bounds padding used by WhaleEnemy.ClampToArena
+        private const float WhaleLeadDistance = 8.0f;
         public Vector3 SubmarinePosition { get; private set; }
         public float ParkourEndZ { get; private set; }
         public Bounds OceanArenaBounds { get; private set; }
@@ -60,17 +61,37 @@ namespace Yanki.Levels.DarkNestLevel
             PlayerSpawnPosition = o + new Vector3(0f, 1.45f, -37.5f);
             PlayerSpawnYaw = 0f; // Looking north (+Z) over the parkour toward the open sea; turn around to see the castle!
             ParkourEndZ = o.z - 4.0f;
-            UnderwaterEntryPosition = o + new Vector3(0f, -6.0f, 2.5f);
-            // Spawn the whale behind the player but strictly inside the arena. WhaleEnemy clamps
-            // itself to OceanArenaBounds every frame, so a spawn outside them would snap the
-            // whale forward on the first tick instead of starting the chase from behind.
-            Vector3 whaleSpawn = o + new Vector3(0f, -5.8f, -6.0f);
-            float spawnPad = 3.0f; // body radius + bounds padding used by WhaleEnemy.ClampToArena
-            whaleSpawn.x = Mathf.Clamp(whaleSpawn.x, OceanArenaBounds.min.x + spawnPad, OceanArenaBounds.max.x - spawnPad);
-            whaleSpawn.z = Mathf.Clamp(whaleSpawn.z, OceanArenaBounds.min.z + spawnPad, OceanArenaBounds.max.z - spawnPad);
-            whaleSpawn.y = Mathf.Clamp(whaleSpawn.y, OceanArenaBounds.min.y + 1.5f, OceanArenaBounds.max.y - 1.5f);
-            WhaleSpawnPosition = whaleSpawn;
             SubmarinePosition = o + new Vector3(0f, -6.2f, 91.5f);
+        }
+
+        /// <summary>
+        /// Projects the point where the player left the parkour into the underwater arena, so the
+        /// dive starts below the actual drop instead of a fixed spot that skips the parkour.
+        /// </summary>
+        public Vector3 ComputeUnderwaterEntry(Vector3 dropPosition)
+        {
+            Bounds arena = OceanArenaBounds;
+            // Leave room behind the entry for the whale so the chase still starts from behind.
+            float backPad = WhaleSpawnPad + WhaleLeadDistance;
+            float x = Mathf.Clamp(dropPosition.x, arena.min.x + DiveEntrySidePad, arena.max.x - DiveEntrySidePad);
+            float z = Mathf.Clamp(dropPosition.z, arena.min.z + backPad, arena.max.z - DiveEntrySidePad);
+            float y = Mathf.Clamp(arena.center.y, arena.min.y + 2f, arena.max.y - 2f);
+            return new Vector3(x, y, z);
+        }
+
+        /// <summary>
+        /// Whale start position for a dive: directly behind the entry point and strictly inside the
+        /// arena. WhaleEnemy clamps itself to OceanArenaBounds every frame, so a spawn outside them
+        /// would snap the whale forward on the first tick instead of starting the chase from behind.
+        /// </summary>
+        public Vector3 ComputeWhaleSpawnBehind(Vector3 entryPosition)
+        {
+            Bounds arena = OceanArenaBounds;
+            Vector3 spawn = new Vector3(entryPosition.x, entryPosition.y + 0.2f, entryPosition.z - WhaleLeadDistance);
+            spawn.x = Mathf.Clamp(spawn.x, arena.min.x + WhaleSpawnPad, arena.max.x - WhaleSpawnPad);
+            spawn.z = Mathf.Clamp(spawn.z, arena.min.z + WhaleSpawnPad, arena.max.z - WhaleSpawnPad);
+            spawn.y = Mathf.Clamp(spawn.y, arena.min.y + 1.5f, arena.max.y - 1.5f);
+            return spawn;
         }
 
         private void EnsureOceanMaterials()

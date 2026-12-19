@@ -64,6 +64,7 @@ namespace Yanki.Levels.DarkNestLevel
         private int _brokenSealsCount;
         private float _towerBellTimer;
         private bool _oceanUnderwater;
+        private Vector3 _diveDropPosition;
         private Coroutine _transitionRoutine;
 
         private int _stolenCount;
@@ -551,6 +552,7 @@ namespace Yanki.Levels.DarkNestLevel
             _currentChapter = 4;
             UnlockChapter(4);
             _oceanUnderwater = false;
+            _diveDropPosition = _ocean.PlayerSpawnPosition;
             _stolenCount = 0;
             _ocean?.ResetOcean();
             ApplyOceanAtmosphere();
@@ -1248,6 +1250,7 @@ namespace Yanki.Levels.DarkNestLevel
                 // Player stepped/jumped off the parkour into the ocean -> plunge underwater!
                 if (_player.transform.position.y < -0.35f || _player.transform.position.z > _ocean.ParkourEndZ + 2.8f)
                 {
+                    _diveDropPosition = _player.transform.position;
                     _transitionRoutine = StartCoroutine(DiveIntoOceanRoutine());
                     return;
                 }
@@ -1344,12 +1347,13 @@ namespace Yanki.Levels.DarkNestLevel
             ApplyUnderwaterAtmosphere();
             _sonar.ClearAllDots();
             _player.SwimmingEnabled = true;
-            _player.PlaceAt(_ocean.UnderwaterEntryPosition, 0f);
+            Vector3 entry = _ocean.ComputeUnderwaterEntry(_diveDropPosition);
+            _player.PlaceAt(entry, 0f);
             _player.SetSprayVisible(false);
             _player.SetControlEnabled(true);
 
             // Spawn the giant whale right behind the player!
-            _whale.PlaceAndActivate(_ocean.WhaleSpawnPosition, Quaternion.identity);
+            _whale.PlaceAndActivate(_ocean.ComputeWhaleSpawnBehind(entry), Quaternion.identity);
             _audio.PlayOwlAlert();
 
             State = LevelState.Playing;
