@@ -216,7 +216,7 @@ namespace Yanki.Levels.DarkNestLevel
             divider.GetComponent<Image>().raycastTarget = false;
             SetRect(divider.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(680, 2), new Vector2(0, -86));
 
-            AddGuideRow(_howToPlayPanel.transform, "AMAÇ", "1: Ormandan geçip kuyuya düş · 2: Şatodaki 5 hazineyi çal · 3: Çan Kulesi'nde 3 mührü kırıp yüzeye kaç!", -130, GoldColor);
+            AddGuideRow(_howToPlayPanel.transform, "AMAÇ", "1: Ormandan geçip kuyuya düş · 2: Çan Kulesi'nde 3 mührü kır · 3: Şatodaki 5 hazineyi çalıp kaç!", -130, GoldColor);
             AddGuideRow(_howToPlayPanel.transform, "HAREKET", "WASD : Yürü   ·   Shift : Koş   ·   Space : Zıpla   ·   Fare : Bakış", -202, IceBlue);
             AddGuideRow(_howToPlayPanel.transform, "YANKI", "F : İleri uzun yankı   ·   Q : 360° geniş yankı   ·   Adımlar küçük halka yayar", -268, IceBlue);
             AddGuideRow(_howToPlayPanel.transform, "TEHDİT", "Baykuş yaklaştıkça yaydığın mavi noktaların yerine kırmızı noktalar çıkar.", -334, ThreatRed);
@@ -631,7 +631,7 @@ namespace Yanki.Levels.DarkNestLevel
 
         public void SetEndScreen(bool victory, float elapsed, int stolen, int total, int shouts, float bestTime, bool isNewRecord)
         {
-            _endTitleText.text = victory ? "KULEDEN VE ŞATODAN KAÇTIN!" : "PRENS BAYKUŞA YAKALANDIN!";
+            _endTitleText.text = victory ? "ŞATODAN KAÇTIN!" : "PRENS BAYKUŞA YAKALANDIN!";
             _endTitleText.color = victory ? GoldColor : ThreatRed;
 
             string recordLine = victory

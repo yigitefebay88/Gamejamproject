@@ -345,11 +345,11 @@ namespace Yanki.Levels.DarkNestLevel
             StartCastleChapterInternal(false);
         }
 
-        private void StartCastleChapterInternal(bool fromFall)
+        private void StartCastleChapterInternal(bool fromTower)
         {
-            if (!fromFall)
+            if (!fromTower)
                 StopActiveTransition();
-            _currentChapter = 2;
+            _currentChapter = 3;
             ApplyCastlePitchBlackAtmosphere();
             _sonar.ClearAllDots();
             for (int i = 0; i < _map.Treasures.Count; i++)
@@ -360,7 +360,7 @@ namespace Yanki.Levels.DarkNestLevel
             _exitUnlocked = false;
             _part1TreasureGrabbed = false;
             _enteredCode = "";
-            _elapsed = 0f;
+            if (!fromTower) _elapsed = 0f;
             _isNewRecord = false;
             _map.ExitZone.SetUnlocked(false);
             _map.CodeGate?.ResetGate();
@@ -378,9 +378,9 @@ namespace Yanki.Levels.DarkNestLevel
             _ui.SetState(State);
             _player.TriggerWelcomeShout();
 
-            if (fromFall)
+            if (fromTower)
             {
-                _ui.ShowToast("Şatonun içine düştün! F ile tara, sprey elinde!", new Color(0.45f, 1.0f, 0.88f, 1f), 3.4f);
+                _ui.ShowToast("Kulenin zirvesinden şatoya ulaştın! Hazineleri çal!", new Color(0.45f, 1.0f, 0.88f, 1f), 3.4f);
             }
             else
             {
@@ -393,18 +393,18 @@ namespace Yanki.Levels.DarkNestLevel
             StartTowerChapterInternal(false);
         }
 
-        private void StartTowerChapterInternal(bool fromCastle)
+        private void StartTowerChapterInternal(bool fromFall)
         {
-            if (!fromCastle)
+            if (!fromFall)
                 StopActiveTransition();
-            _currentChapter = 3;
+            _currentChapter = 2;
             ApplyCastlePitchBlackAtmosphere();
             _sonar.ClearAllDots();
             _tower?.ResetTower();
             _brokenSealsCount = 0;
             _towerBellTimer = 2.2f;
             _exitUnlocked = false;
-            if (!fromCastle) _elapsed = 0f;
+            if (!fromFall) _elapsed = 0f;
             _isNewRecord = false;
 
             _player.PlaceAt(_tower.PlayerSpawnPosition, _tower.PlayerSpawnYaw);
@@ -422,8 +422,8 @@ namespace Yanki.Levels.DarkNestLevel
             _ui.SetState(State);
             _player.TriggerWelcomeShout();
 
-            if (fromCastle)
-                _ui.ShowToast("Şatodan çıktın! Çan Kulesi'nden yüzeye tırman!", new Color(0.45f, 1.0f, 0.88f, 1f), 3.6f);
+            if (fromFall)
+                _ui.ShowToast("Karanlık bir çan kulesine düştün! F ile tara, sprey elinde!", new Color(0.45f, 1.0f, 0.88f, 1f), 3.6f);
             else
                 _ui.SetBlackFade(0f);
         }
@@ -548,9 +548,9 @@ namespace Yanki.Levels.DarkNestLevel
             if (_currentChapter == 1)
                 StartForestChapter();
             else if (_currentChapter == 2)
-                StartCastleChapterInternal(false);
-            else
                 StartTowerChapterInternal(false);
+            else
+                StartCastleChapterInternal(false);
         }
 
         public void OpenCodeKeypad()
@@ -704,7 +704,7 @@ namespace Yanki.Levels.DarkNestLevel
                 UpdateForestChapter();
                 return;
             }
-            if (_currentChapter == 3)
+            if (_currentChapter == 2)
             {
                 UpdateTowerChapter();
                 return;
@@ -869,7 +869,7 @@ namespace Yanki.Levels.DarkNestLevel
             yield return new WaitForSeconds(0.32f);
 
             _audio.PlayLandingThud();
-            StartCastleChapterInternal(true);
+            StartTowerChapterInternal(true);
 
             // Immediately fade in and emit a clear 360/forward echo so the player sees the castle around them
             float fadeIn = 0.45f;
@@ -966,11 +966,11 @@ namespace Yanki.Levels.DarkNestLevel
 
             if (_exitUnlocked && Vector3.Distance(_player.transform.position, _map.ExitPosition) <= 4.2f)
             {
-                _transitionRoutine = StartCoroutine(TransitionToTowerRoutine());
+                HandleVictory();
             }
         }
 
-        private IEnumerator TransitionToTowerRoutine()
+        private IEnumerator TransitionToCastleRoutine()
         {
             State = LevelState.FallingTransition;
             _player.SetControlEnabled(false);
@@ -989,7 +989,7 @@ namespace Yanki.Levels.DarkNestLevel
             _ui.SetBlackFade(1f);
             yield return new WaitForSeconds(0.25f);
 
-            StartTowerChapterInternal(true);
+            StartCastleChapterInternal(true);
 
             float fadeIn = 0.50f;
             float f = 0f;
@@ -1058,10 +1058,10 @@ namespace Yanki.Levels.DarkNestLevel
                 }
             }
 
-            // Check if player reached the summit surface exit
+            // Check if player reached the summit exit -> transition to Chapter 3 (Castle)
             if (_exitUnlocked && Vector3.Distance(_player.transform.position, _tower.ExitPosition) <= 3.8f)
             {
-                HandleVictory();
+                _transitionRoutine = StartCoroutine(TransitionToCastleRoutine());
                 return;
             }
 
@@ -1072,7 +1072,7 @@ namespace Yanki.Levels.DarkNestLevel
             if (_exitUnlocked)
             {
                 showGuide = true;
-                ComputeGuideArrow(_tower.ExitPosition, "YÜZEY ÇIKIŞI", out arrowDeg, out arrowLbl);
+                ComputeGuideArrow(_tower.ExitPosition, "ŞATO GEÇİDİ", out arrowDeg, out arrowLbl);
             }
             else if (nearestSeal != null)
             {
@@ -1081,8 +1081,8 @@ namespace Yanki.Levels.DarkNestLevel
             }
 
             string mission = _exitUnlocked
-                ? "BÖLÜM 3/3: Zirvedeki yüzey çıkış kapısından kaç!"
-                : $"BÖLÜM 3/3: Kuleye tırman ve 3 zincir mührünü kır ({_brokenSealsCount}/3)";
+                ? "BÖLÜM 2/3: Zirvedeki geçitten Prens'in Şatosu'na gir!"
+                : $"BÖLÜM 2/3: Kuleye tırman ve 3 zincir mührünü kır ({_brokenSealsCount}/3)";
 
             _ui.UpdateHud(
                 mission,
