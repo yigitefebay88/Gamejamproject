@@ -40,6 +40,7 @@ namespace Yanki.Enemies
 
         public OwlState State { get; private set; } = OwlState.Patrol;
         public bool IsInPlayerView { get; private set; }
+        public bool IsRespawning => State == OwlState.Respawning;
         public float ProximityToPlayer01 { get; private set; }
         public float RespawnRemaining => State == OwlState.Respawning ? Mathf.Max(0f, _respawnTimer) : 0f;
         public Vector3 CenterPosition => transform.position;
@@ -157,6 +158,10 @@ namespace Yanki.Enemies
         /// </summary>
         public bool ApplyRepellentSpray()
         {
+            // An inactive owl is not present in the level, so there is nothing to repel.
+            // Without this guard the respawn timer would start while Update is skipped,
+            // leaving the owl invisible until something else re-activated it.
+            if (!_active) return false;
             if (State == OwlState.Respawning)
                 return false;
 

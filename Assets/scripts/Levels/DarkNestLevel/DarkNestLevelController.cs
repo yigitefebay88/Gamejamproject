@@ -777,7 +777,9 @@ namespace Yanki.Levels.DarkNestLevel
                 {
                     _map.CodeGate.UnlockAndOpen();
                     _audio.PlayExitUnlocked();
-                    _owl.SetActive(true);
+                    // Only wake the owl if it is not mid-respawn, otherwise entering the
+                    // code would yank a repelled owl straight back into the level.
+                    if (!_owl.IsRespawning) _owl.SetActive(true);
                     State = LevelState.Playing;
                     _ui.SetState(State);
                     _player.SetControlEnabled(true);
