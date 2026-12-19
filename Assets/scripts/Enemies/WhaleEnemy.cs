@@ -27,8 +27,9 @@ namespace Yanki.Enemies
 
         [Header("Body Clearance")]
         public float bodyRadius = 1.9f;
-        public float verticalClearance = 1.5f;
-        public float boundsPadding = 0.35f;
+        public float bodyHalfHeight = 1.40f;
+        public float bodyTopHeight = 2.55f;
+        public float boundsPadding = 0.45f;
 
         [Header("Obstacle Avoidance")]
         public float avoidanceProbeDistance = 16f;
@@ -98,8 +99,18 @@ namespace Yanki.Enemies
         {
             _arenaBounds = bounds;
             _hasArenaBounds = true;
-            minY = bounds.min.y + verticalClearance;
-            maxY = bounds.max.y - verticalClearance;
+            // The pivot sits at the middle of the hull, so the clearance has to cover the
+            // body half height as well as the padding or the back breaks the surface and
+            // the belly sinks into the sea floor. The upper limit is larger because the
+            // dorsal fin and the swim bob both reach above the hull.
+            minY = bounds.min.y + bodyHalfHeight + boundsPadding;
+            maxY = bounds.max.y - bodyTopHeight - boundsPadding;
+            if (minY > maxY)
+            {
+                float mid = (bounds.min.y + bounds.max.y) * 0.5f;
+                minY = mid;
+                maxY = mid;
+            }
         }
 
         public void SetActive(bool active)
@@ -641,15 +652,23 @@ namespace Yanki.Enemies
             bool hullContact = DistanceToBody <= bodyBiteRadius;
             if ((jawContact || hullContact) && _biteCooldown <= 0f)
             {
-                _biteCooldown = 2.0f;
-                _player.TakeDamageFromOwl(transform.position);
-                OnWhaleBite?.Invoke();
-
-                // Brief recoil pullback so the player has a fair burst to swim away
-                if (DistanceToPlayer > 0.01f)
+                // Only count the bite when the hit actually landed; a player who is still
+                // invulnerable from a previous hit must not trigger the damage toast.
+                if (_player.TakeDamageFromOwl(transform.position))
                 {
-                    Vector3 back = (transform.position - target).normalized;
-                    transform.position = ClampToArena(transform.position + back * 7.5f);
+                    _biteCooldown = 2.0f;
+                    OnWhaleBite?.Invoke();
+
+                    // Brief recoil pullback so the player has a fair burst to swim away
+                    if (DistanceToPlayer > 0.01f)
+                    {
+                        Vector3 back = (transform.position - target).normalized;
+                        transform.position = ClampToArena(transform.position + back * 7.5f);
+                    }
+                }
+                else
+                {
+                    _biteCooldown = 0.35f;
                 }
             }
         }

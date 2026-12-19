@@ -104,7 +104,7 @@ namespace Yanki.Player
             _owl = owl;
         }
 
-        public void PlaceAt(Vector3 position, float yawDegrees)
+        public void PlaceAt(Vector3 position, float yawDegrees, bool resetStats = true)
         {
             bool prev = _cc.enabled;
             _cc.enabled = false;
@@ -121,12 +121,15 @@ namespace Yanki.Player
             _stepTimer = 0.25f;
             _invulnTimer = 0f;
             _wasSpraying = false;
-            Health = maxHealth;
-            ShoutsEmitted = 0;
-            LastEchoDistance = -1f;
-            HasMoved = false;
-            HasShouted = false;
-            HasSprayed = false;
+            if (resetStats)
+            {
+                Health = maxHealth;
+                ShoutsEmitted = 0;
+                LastEchoDistance = -1f;
+                HasMoved = false;
+                HasShouted = false;
+                HasSprayed = false;
+            }
             _spray?.ResetSpray();
 
             if (_cam != null)
@@ -166,12 +169,12 @@ namespace Yanki.Player
             OnShoutEmitted?.Invoke(r);
         }
 
-        public void TakeDamageFromOwl(Vector3 owlPos)
+        public bool TakeDamageFromOwl(Vector3 owlPos)
         {
             // Control is only enabled while the level is actually being played, so this
             // also blocks bites during pause, menus, code entry and transitions.
-            if (!_controlEnabled) return;
-            if (_invulnTimer > 0f || Health <= 0) return;
+            if (!_controlEnabled) return false;
+            if (_invulnTimer > 0f || Health <= 0) return false;
 
             _invulnTimer = 1.6f;
             Health = Mathf.Max(0, Health - 1);
@@ -187,6 +190,7 @@ namespace Yanki.Player
             {
                 OnDied?.Invoke();
             }
+            return true;
         }
 
         private void Update()

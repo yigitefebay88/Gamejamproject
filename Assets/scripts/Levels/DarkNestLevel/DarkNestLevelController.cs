@@ -599,6 +599,7 @@ namespace Yanki.Levels.DarkNestLevel
             _exitUnlocked = false;
             _part1TreasureGrabbed = false;
             _enteredCode = "";
+            _oceanUnderwater = false;
             _elapsed = 0f;
             _isNewRecord = false;
             _titleDemoTimer = 0.25f;
@@ -817,6 +818,7 @@ namespace Yanki.Levels.DarkNestLevel
             _player.SetControlEnabled(false);
             _player.SetSprayVisible(false);
 
+            _oceanUnderwater = false;
             _isNewRecord = _bestTime < 0f || _elapsed < _bestTime;
             if (_isNewRecord)
             {
@@ -843,6 +845,7 @@ namespace Yanki.Levels.DarkNestLevel
             _player.SetControlEnabled(false);
             _player.SetSprayVisible(false);
             _ui.SetEndScreen(false, _elapsed, _stolenCount, _map.Treasures.Count, _player.ShoutsEmitted, _bestTime, false, fromWhale);
+            _oceanUnderwater = false;
             _ui.SetState(State);
         }
 
@@ -1348,7 +1351,7 @@ namespace Yanki.Levels.DarkNestLevel
             _sonar.ClearAllDots();
             _player.SwimmingEnabled = true;
             Vector3 entry = _ocean.ComputeUnderwaterEntry(_diveDropPosition);
-            _player.PlaceAt(entry, 0f);
+            _player.PlaceAt(entry, 0f, false);
             _player.SetSprayVisible(false);
             _player.SetControlEnabled(true);
 
