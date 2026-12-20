@@ -62,7 +62,7 @@ namespace Yanki.Levels.DarkNestLevel
             _echoShoutClip = BuildVocalShoutClip("EchoShout", 0.26f, 280f, 210f, 190f, 0.40f);
             _sprayLoopClip = BuildSprayLoopClip("SprayLoop", 1.2f);
             _owlHootClip = BuildOwlHootClip("OwlHoot", 0.75f);
-            _owlScreechClip = BuildOwlScreechClip("OwlScreech", 0.55f);
+            _owlScreechClip = Resources.Load<AudioClip>("Audio/owl_death") ?? BuildOwlScreechClip("OwlScreech", 0.55f);
             _treasureChime = BuildChimeClip("TreasureChime", 0.68f, new[] { 784f, 1046.5f, 1568f });
             _unlockChime = BuildChimeClip("ExitUnlockChime", 1.0f, new[] { 523.25f, 659.25f, 783.99f, 1046.5f });
             _portcullisClip = BuildPortcullisGrindClip("PortcullisRaise", 2.5f);
