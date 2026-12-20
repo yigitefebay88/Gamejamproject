@@ -15,6 +15,8 @@ namespace Yanki.Levels.DarkNestLevel
         private DarkNestLevelController _controller;
         private Canvas _canvas;
         private Font _font;
+        private Font _fontBold;
+        private Font _fallbackFont;
         private Sprite _whiteSprite;
         private Sprite _cardFrameSprite;
         private Sprite _hudPlateSprite;
@@ -121,8 +123,10 @@ namespace Yanki.Levels.DarkNestLevel
             _controller = controller;
             EnsureEventSystem();
 
-            _font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            if (_font == null) _font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+            _fallbackFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            if (_fallbackFont == null) _fallbackFont = Resources.GetBuiltinResource<Font>("Arial.ttf");
+            _font = Resources.Load<Font>("Fonts/MinecraftPixel-Regular") ?? _fallbackFont;
+            _fontBold = Resources.Load<Font>("Fonts/MinecraftPixel-Bold") ?? _font;
 
             var tex = new Texture2D(1, 1);
             tex.SetPixel(0, 0, Color.white);
@@ -527,8 +531,8 @@ namespace Yanki.Levels.DarkNestLevel
             _hudPanel = CreatePanel(root, "HudPanel", new Color(0f, 0f, 0f, 0f));
             _hudPanel.GetComponent<Image>().raycastTarget = false;
 
-            // === Top-Left Medieval Status Cluster (emblem box + stacked objective, hearts, stamina, treasure) ===
-            _hudStatusCluster = CreateHudPlate(_hudPanel.transform, "HudStatusCluster", new Vector2(0f, 1f), new Vector2(520, 152), new Vector2(28, -22));
+            // === Top-Left Medieval Status Cluster (compact emblem box + stacked objective, hearts, stamina, treasure) ===
+            _hudStatusCluster = CreateHudPlate(_hudPanel.transform, "HudStatusCluster", new Vector2(0f, 1f), new Vector2(440, 130), new Vector2(24, -18));
 
             // Left framed crest box (mirrors bundle portrait box)
             var crestBox = new GameObject("EmblemFrame");
@@ -538,7 +542,7 @@ namespace Yanki.Levels.DarkNestLevel
             crestBoxImg.type = Image.Type.Sliced;
             crestBoxImg.color = Color.white;
             crestBoxImg.raycastTarget = false;
-            SetRect(crestBoxImg.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(88, 88), new Vector2(16, 0));
+            SetRect(crestBoxImg.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(64, 64), new Vector2(14, 0));
 
             var emblemGo = new GameObject("EmblemIcon");
             emblemGo.transform.SetParent(crestBox.transform, false);
@@ -546,29 +550,32 @@ namespace Yanki.Levels.DarkNestLevel
             emblemImg.sprite = _emblemSprite;
             emblemImg.color = IceBlue;
             emblemImg.raycastTarget = false;
-            SetRect(emblemImg.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(62, 62), Vector2.zero);
+            SetRect(emblemImg.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(44, 44), Vector2.zero);
 
             // Right stacked status elements
-            _objectiveText = CreateText(_hudStatusCluster.transform, "ObjText", "KISIM 1/3: F ile rakamları bul", 18, FontStyle.Bold, IceBlue, TextAnchor.MiddleLeft);
-            SetRect(_objectiveText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(394, 30), new Vector2(116, -16));
+            _objectiveText = CreateText(_hudStatusCluster.transform, "ObjText", "KISIM 1/3: F ile rakamları bul", 14, FontStyle.Bold, IceBlue, TextAnchor.UpperLeft);
+            _objectiveText.horizontalOverflow = HorizontalWrapMode.Wrap;
+            _objectiveText.lineSpacing = 1.05f;
+            SetRect(_objectiveText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(336, 34), new Vector2(90, -10));
             AddTextShadow(_objectiveText);
 
             _heartsRow = new GameObject("HeartsRow");
             _heartsRow.transform.SetParent(_hudStatusCluster.transform, false);
             var heartsRt = _heartsRow.AddComponent<RectTransform>();
-            SetRect(heartsRt, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(210, 28), new Vector2(116, -50));
+            SetRect(heartsRt, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(180, 22), new Vector2(90, -48));
 
             // Keep _healthText alive as fallback hidden readout for compatibility
             _healthText = CreateText(_hudStatusCluster.transform, "HealthText", "", 1, FontStyle.Normal, Color.clear, TextAnchor.MiddleLeft);
             _healthText.gameObject.SetActive(false);
 
-            _treasureText = CreateText(_hudStatusCluster.transform, "TreasureText", "HAZİNE: 0 / 5", 17, FontStyle.Bold, GoldColor, TextAnchor.MiddleLeft);
-            SetRect(_treasureText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(394, 24), new Vector2(116, -84));
+            _treasureText = CreateText(_hudStatusCluster.transform, "TreasureText", "HAZİNE: 0 / 5", 14, FontStyle.Bold, GoldColor, TextAnchor.MiddleLeft);
+            _treasureText.horizontalOverflow = HorizontalWrapMode.Wrap;
+            SetRect(_treasureText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(336, 20), new Vector2(90, -74));
             AddTextShadow(_treasureText);
 
-            _staminaLabelText = CreateText(_hudStatusCluster.transform, "StaminaLabel", "STAMİNA", 12, FontStyle.Bold, StaminaCyan, TextAnchor.MiddleLeft);
-            SetRect(_staminaLabelText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(170, 16), new Vector2(116, -111));
-            _staminaBarFill = CreateBar(_hudStatusCluster.transform, "StaminaBar", new Vector2(0f, 1f), new Vector2(240, 12), new Vector2(236, -133), StaminaCyan);
+            _staminaLabelText = CreateText(_hudStatusCluster.transform, "StaminaLabel", "STAMİNA", 11, FontStyle.Bold, StaminaCyan, TextAnchor.MiddleLeft);
+            SetRect(_staminaLabelText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(170, 14), new Vector2(90, -96));
+            _staminaBarFill = CreateBar(_hudStatusCluster.transform, "StaminaBar", new Vector2(0f, 1f), new Vector2(210, 10), new Vector2(195, -116), StaminaCyan);
             _staminaBarBg = _staminaBarFill.transform.parent.gameObject;
             _staminaLabelText.gameObject.SetActive(false);
             _staminaBarBg.SetActive(false);
@@ -642,6 +649,7 @@ namespace Yanki.Levels.DarkNestLevel
             SetRect(_guideArrowRotator, new Vector2(0.5f, 0.66f), new Vector2(0.5f, 0.66f), new Vector2(64, 64), Vector2.zero);
 
             var arrowGlyph = CreateText(arrowRotateGo.transform, "ArrowGlyph", "▲", 54, FontStyle.Bold, new Color(0.55f, 1.0f, 0.95f, 1f), TextAnchor.MiddleCenter);
+            arrowGlyph.font = _fallbackFont;
             SetRect(arrowGlyph.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(64, 64), Vector2.zero);
 
             _guideArrowLabel = CreateText(_guideArrowGroup.transform, "ArrowLabel", "KAPI · 10 m", 19, FontStyle.Bold, new Color(0.74f, 1.0f, 0.96f, 1f), TextAnchor.MiddleCenter);
@@ -660,6 +668,7 @@ namespace Yanki.Levels.DarkNestLevel
             SetRect(_threatIndicatorRotator, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(220, 220), Vector2.zero);
 
             _threatIndicatorGlyph = CreateText(threatRotateGo.transform, "ThreatGlyph", "▲", 30, FontStyle.Bold, ThreatRed, TextAnchor.MiddleCenter);
+            _threatIndicatorGlyph.font = _fallbackFont;
             SetRect(_threatIndicatorGlyph.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(40, 40), new Vector2(0, -14));
 
             _threatMeterFill = CreateBar(_threatIndicatorGroup.transform, "ThreatMeter", new Vector2(0.5f, 0.5f), new Vector2(120, 5), new Vector2(0, -46), ThreatRed);
@@ -723,26 +732,29 @@ namespace Yanki.Levels.DarkNestLevel
         private void BuildEndPanel(Transform root, DarkNestLevelController controller)
         {
             _endPanel = CreatePanel(root, "EndPanel", new Color(0.01f, 0.02f, 0.05f, 0.82f));
-            var card = CreateCardPanel(_endPanel.transform, "EndCard", new Vector2(760, 490));
+            var card = CreateCardPanel(_endPanel.transform, "EndCard", new Vector2(820, 560));
 
-            _endTitleText = CreateText(card.transform, "EndTitle", "", 46, FontStyle.Bold, IceBlue, TextAnchor.MiddleCenter);
-            SetRect(_endTitleText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(680, 110), new Vector2(0, -34));
+            _endTitleText = CreateText(card.transform, "EndTitle", "", 42, FontStyle.Bold, IceBlue, TextAnchor.MiddleCenter);
+            _endTitleText.horizontalOverflow = HorizontalWrapMode.Wrap;
+            _endTitleText.lineSpacing = 1.15f;
+            SetRect(_endTitleText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(720, 126), new Vector2(0, -34));
             AddTextShadow(_endTitleText);
 
             var divider = CreatePanel(card.transform, "Divider", new Color(0.32f, 0.80f, 1.0f, 0.45f));
             divider.GetComponent<Image>().raycastTarget = false;
-            SetRect(divider.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(560, 2), new Vector2(0, -148));
+            SetRect(divider.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(620, 2), new Vector2(0, -172));
 
-            _endStatsText = CreateText(card.transform, "EndStats", "", 22, FontStyle.Normal, SoftBlue, TextAnchor.MiddleCenter);
-            _endStatsText.lineSpacing = 1.5f;
-            SetRect(_endStatsText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(660, 175), new Vector2(0, -166));
+            _endStatsText = CreateText(card.transform, "EndStats", "", 20, FontStyle.Normal, SoftBlue, TextAnchor.MiddleCenter);
+            _endStatsText.horizontalOverflow = HorizontalWrapMode.Wrap;
+            _endStatsText.lineSpacing = 1.38f;
+            SetRect(_endStatsText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(720, 240), new Vector2(0, -196));
 
             var replay = CreateButton(card.transform, "ReplayBtn", "▸ TEKRAR OYNA", new Vector2(276, 56), true);
-            SetRect(replay.GetComponent<RectTransform>(), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(276, 56), new Vector2(-148, 42));
+            SetRect(replay.GetComponent<RectTransform>(), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(276, 56), new Vector2(-150, 42));
             replay.onClick.AddListener(controller.RestartLevel);
 
             var menu = CreateButton(card.transform, "EndMenuBtn", "ANA MENÜ", new Vector2(256, 56));
-            SetRect(menu.GetComponent<RectTransform>(), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(256, 56), new Vector2(148, 42));
+            SetRect(menu.GetComponent<RectTransform>(), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(256, 56), new Vector2(150, 42));
             menu.onClick.AddListener(controller.ReturnToMainMenu);
         }
 
@@ -1258,12 +1270,18 @@ namespace Yanki.Levels.DarkNestLevel
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
             var t = go.AddComponent<Text>();
-            t.font = _font;
+            bool useBold = style == FontStyle.Bold || style == FontStyle.BoldAndItalic;
+            t.font = useBold ? _fontBold : _font;
             t.text = content;
             t.fontSize = fontSize;
-            t.fontStyle = style;
+            // Use the dedicated Bold pixel font weight instead of faux-bold smearing.
+            t.fontStyle = (t.font != _fallbackFont && useBold)
+                ? (style == FontStyle.BoldAndItalic ? FontStyle.Italic : FontStyle.Normal)
+                : style;
             t.color = color;
             t.alignment = align;
+            t.horizontalOverflow = HorizontalWrapMode.Overflow;
+            t.verticalOverflow = VerticalWrapMode.Overflow;
             t.raycastTarget = false;
             return t;
         }
