@@ -44,13 +44,16 @@ namespace Yanki.Levels.DarkNestLevel
         private AudioClip _tensionClip;
 
         private const int SampleRate = 44100;
+        private const float BaseAmbienceVolume = 0.38f;
+        private const float DuckedAmbienceVolume = 0.06f;
+        private const float MaxThreatVolume = 0.62f;
 
         public void Initialize()
         {
             _sfxSource = CreateSource(false, 1f);
             _echoSource = CreateSource(false, 1f);
             _spraySource = CreateSource(true, 0.45f);
-            _ambienceSource = CreateSource(true, 0.20f);
+            _ambienceSource = CreateSource(true, BaseAmbienceVolume);
             _tensionSource = CreateSource(true, 0f);
             _oceanSurfSource = CreateSource(true, 0.34f);
 
@@ -74,8 +77,8 @@ namespace Yanki.Levels.DarkNestLevel
             _grassStepClip = BuildGrassStepClip("GrassStep", 0.19f);
             _uiClickClip = BuildUiClickClip("UiClick", 0.075f);
             _victoryChord = BuildChimeClip("VictoryChord", 1.9f, new[] { 261.63f, 329.63f, 392f, 523.25f, 659.25f });
-            _ambienceClip = BuildAmbienceClip("DarkAmbience", 6.0f);
-            _tensionClip = BuildTensionLoopClip("TensionLoop", 2.0f);
+            _ambienceClip = Resources.Load<AudioClip>("Audio/threat_parade") ?? BuildAmbienceClip("DarkAmbience", 6.0f);
+            _tensionClip = Resources.Load<AudioClip>("Audio/bg_drone") ?? BuildTensionLoopClip("TensionLoop", 2.0f);
 
             _spraySource.clip = _sprayLoopClip;
             _ambienceSource.clip = _ambienceClip;
@@ -112,9 +115,14 @@ namespace Yanki.Levels.DarkNestLevel
 
         public void SetThreatIntensity(float blend01)
         {
+            float t = Mathf.Clamp01(blend01);
             if (_tensionSource != null)
             {
-                _tensionSource.volume = Mathf.Lerp(0f, 0.36f, blend01);
+                _tensionSource.volume = Mathf.Lerp(0f, MaxThreatVolume, t);
+            }
+            if (_ambienceSource != null)
+            {
+                _ambienceSource.volume = Mathf.Lerp(BaseAmbienceVolume, DuckedAmbienceVolume, Mathf.Clamp01(t * 1.4f));
             }
         }
 
