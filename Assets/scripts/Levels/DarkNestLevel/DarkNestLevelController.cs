@@ -141,6 +141,13 @@ namespace Yanki.Levels.DarkNestLevel
                 ? 4
                 : Mathf.Clamp(PlayerPrefs.GetInt(PrefUnlockedChapter, 1), 1, 4);
 
+            // UI is built before the maps and enemies on purpose: if any later builder throws,
+            // the player still gets a working main menu instead of a black screen with no buttons.
+            var uiGo = new GameObject("DarkNestUI");
+            uiGo.transform.SetParent(transform, false);
+            _ui = uiGo.AddComponent<DarkNestUI>();
+            _ui.Initialize(this);
+
             // Sonar Point Cloud System
             var sonarGo = new GameObject("SonarDotSystem");
             sonarGo.transform.SetParent(transform, false);
@@ -247,11 +254,6 @@ namespace Yanki.Levels.DarkNestLevel
             _whale.SetActive(false);
 
             // UI
-            var uiGo = new GameObject("DarkNestUI");
-            uiGo.transform.SetParent(transform, false);
-            _ui = uiGo.AddComponent<DarkNestUI>();
-            _ui.Initialize(this);
-
             State = LevelState.Title;
             _ui.SetState(State);
             PositionTitleCamera(0f);
