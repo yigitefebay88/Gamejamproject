@@ -298,7 +298,7 @@ namespace Yanki.Levels.DarkNestLevel
 
             var exitMarker = new GameObject("SummitExitZone");
             exitMarker.transform.SetParent(gateRoot.transform, false);
-            exitMarker.transform.position = ExitPosition + Vector3.up * 0.8f;
+            exitMarker.transform.position = ExitPosition + Vector3.up * 0.05f;
             var echo = exitMarker.AddComponent<EchoTarget>();
             echo.surfaceType = EchoSurfaceType.ExitGate;
             echo.dotBrightness = 2.1f;

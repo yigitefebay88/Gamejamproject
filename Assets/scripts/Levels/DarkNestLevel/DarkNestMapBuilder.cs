@@ -6,8 +6,8 @@ namespace Yanki.Levels.DarkNestLevel
 {
     /// <summary>
     /// Builds the large pitch-black royal castle of the Prince Owl:
-    /// south entry/escape gate -> grand courtyard with fountain -> central hall with
-    /// West Library & East Banquet wings -> north Throne Room with NW Gallery & NE Armory.
+    /// south entry arch -> grand courtyard with fountain -> central hall with
+    /// West Library & East Banquet wings -> north Throne Room with NW Gallery & NE Armory -> north escape gate.
     /// Treasures are scattered across the entire castle.
     /// </summary>
     public class DarkNestMapBuilder : MonoBehaviour
@@ -50,7 +50,7 @@ namespace Yanki.Levels.DarkNestLevel
 
             BuildCastleShell(blackMat);
             BuildCornerTowers(blackMat);
-            BuildEntryGate(blackMat, waveRingMat);
+            BuildEntryGate(blackMat);
             BuildCourtyard(blackMat);
             BuildHiddenCodeDigits(blackMat);
             BuildInteriorWallsAndArches(blackMat);
@@ -61,6 +61,7 @@ namespace Yanki.Levels.DarkNestLevel
             BuildNorthGalleryWing(blackMat);
             BuildNorthArmoryWing(blackMat);
             BuildThroneRoom(blackMat);
+            BuildNorthExitGate(blackMat, waveRingMat);
             BuildScatteredTreasures(blackMat, waveRingMat);
             BuildPatrolWaypoints();
 
@@ -140,34 +141,70 @@ namespace Yanki.Levels.DarkNestLevel
             }
         }
 
-        private void BuildEntryGate(Material blackMat, Material waveRingMat)
+        private void BuildEntryGate(Material blackMat)
         {
-            ExitPosition = new Vector3(0f, 0f, -41.5f);
-            var gateRoot = new GameObject("EntryEscapeGate");
+            Vector3 entryPos = new Vector3(0f, 0f, -41.5f);
+            var gateRoot = new GameObject("SouthEntryArch");
             gateRoot.transform.SetParent(transform, false);
 
-            // Monumental castle portcullis arch
-            CreateCylinder(gateRoot.transform, "GateTower_L", ExitPosition + new Vector3(-4.2f, 5.0f, 0.2f), 1.35f, 10.0f, blackMat, EchoSurfaceType.Environment, 1.15f);
-            CreateCylinder(gateRoot.transform, "GateTower_R", ExitPosition + new Vector3(4.2f, 5.0f, 0.2f), 1.35f, 10.0f, blackMat, EchoSurfaceType.Environment, 1.15f);
-            CreateBox(gateRoot.transform, "GateLintel", ExitPosition + new Vector3(0f, 9.2f, 0.2f), new Vector3(10.8f, 1.8f, 1.9f), blackMat, EchoSurfaceType.Environment, 1.18f);
+            // Monumental sealed entrance arch at the south wall where the player begins
+            CreateCylinder(gateRoot.transform, "EntryTower_L", entryPos + new Vector3(-4.2f, 5.0f, 0.2f), 1.35f, 10.0f, blackMat, EchoSurfaceType.Environment, 1.15f);
+            CreateCylinder(gateRoot.transform, "EntryTower_R", entryPos + new Vector3(4.2f, 5.0f, 0.2f), 1.35f, 10.0f, blackMat, EchoSurfaceType.Environment, 1.15f);
+            CreateBox(gateRoot.transform, "EntryLintel", entryPos + new Vector3(0f, 9.2f, 0.2f), new Vector3(10.8f, 1.8f, 1.9f), blackMat, EchoSurfaceType.Environment, 1.18f);
 
-            // Decorative battlements along gate lintel
             for (int i = -4; i <= 4; i += 2)
             {
-                CreateBox(gateRoot.transform, $"GateMerlon_{i}", ExitPosition + new Vector3(i, 10.7f, 0.2f), new Vector3(1.1f, 1.4f, 1.6f), blackMat, EchoSurfaceType.Environment, 1.2f);
+                CreateBox(gateRoot.transform, $"EntryMerlon_{i}", entryPos + new Vector3(i, 10.7f, 0.2f), new Vector3(1.1f, 1.4f, 1.6f), blackMat, EchoSurfaceType.Environment, 1.2f);
             }
 
-            // Iron Portcullis grille sealing the south escape arch until enough treasures are stolen
-            var portcullis = new GameObject("IronPortcullis");
+            // Sealed iron bars behind the spawn point
+            var portcullis = new GameObject("EntryIronGrille");
             portcullis.transform.SetParent(gateRoot.transform, false);
-            portcullis.transform.position = ExitPosition + new Vector3(0f, 0f, 0.2f);
+            portcullis.transform.position = entryPos + new Vector3(0f, 0f, 0.2f);
 
-            // Thin central blocking collider (thinner than the forged bars so sonar rays always hit individual iron bars from both sides!)
             var blockCol = portcullis.AddComponent<BoxCollider>();
             blockCol.center = new Vector3(0f, 3.2f, 0f);
             blockCol.size = new Vector3(5.8f, 6.4f, 0.06f);
 
-            // Vertical forged iron bars with pointed bottom spikes (colliders kept ON so sonar draws every bar!)
+            for (int b = -3; b <= 3; b++)
+            {
+                float bx = b * 0.80f;
+                CreateBox(portcullis.transform, $"EntryBar_{b}", portcullis.transform.position + new Vector3(bx, 3.35f, 0f), new Vector3(0.14f, 6.0f, 0.20f), blackMat, EchoSurfaceType.Environment, 1.22f);
+                var spike = CreateBox(portcullis.transform, $"EntrySpike_{b}", portcullis.transform.position + new Vector3(bx, 0.22f, 0f), new Vector3(0.13f, 0.44f, 0.18f), blackMat, EchoSurfaceType.Environment, 1.25f);
+                spike.transform.localRotation = Quaternion.Euler(0f, 45f, 0f);
+            }
+            float[] crossYs = { 1.15f, 2.75f, 4.35f, 5.95f };
+            for (int r = 0; r < crossYs.Length; r++)
+            {
+                CreateBox(portcullis.transform, $"EntryCross_{r}", portcullis.transform.position + new Vector3(0f, crossYs[r], 0f), new Vector3(5.7f, 0.16f, 0.24f), blackMat, EchoSurfaceType.Environment, 1.24f);
+            }
+        }
+
+        private void BuildNorthExitGate(Material blackMat, Material waveRingMat)
+        {
+            ExitPosition = new Vector3(0f, 0f, 45.6f);
+            var gateRoot = new GameObject("NorthEscapeGate");
+            gateRoot.transform.SetParent(transform, false);
+
+            // Monumental castle portcullis arch at the far north end behind the Throne Room
+            CreateCylinder(gateRoot.transform, "ExitTower_L", ExitPosition + new Vector3(-4.2f, 5.0f, 0.2f), 1.35f, 10.0f, blackMat, EchoSurfaceType.Environment, 1.18f);
+            CreateCylinder(gateRoot.transform, "ExitTower_R", ExitPosition + new Vector3(4.2f, 5.0f, 0.2f), 1.35f, 10.0f, blackMat, EchoSurfaceType.Environment, 1.18f);
+            CreateBox(gateRoot.transform, "ExitLintel", ExitPosition + new Vector3(0f, 9.2f, 0.2f), new Vector3(10.8f, 1.8f, 1.9f), blackMat, EchoSurfaceType.Environment, 1.22f);
+
+            for (int i = -4; i <= 4; i += 2)
+            {
+                CreateBox(gateRoot.transform, $"ExitMerlon_{i}", ExitPosition + new Vector3(i, 10.7f, 0.2f), new Vector3(1.1f, 1.4f, 1.6f), blackMat, EchoSurfaceType.Environment, 1.24f);
+            }
+
+            // Iron Portcullis grille sealing the north escape arch until enough treasures are stolen
+            var portcullis = new GameObject("IronPortcullis");
+            portcullis.transform.SetParent(gateRoot.transform, false);
+            portcullis.transform.position = ExitPosition + new Vector3(0f, 0f, 0.1f);
+
+            var blockCol = portcullis.AddComponent<BoxCollider>();
+            blockCol.center = new Vector3(0f, 3.2f, 0f);
+            blockCol.size = new Vector3(5.8f, 6.4f, 0.06f);
+
             for (int b = -3; b <= 3; b++)
             {
                 float bx = b * 0.80f;
@@ -175,7 +212,6 @@ namespace Yanki.Levels.DarkNestLevel
                 var spike = CreateBox(portcullis.transform, $"PortcullisSpike_{b}", portcullis.transform.position + new Vector3(bx, 0.22f, 0f), new Vector3(0.13f, 0.44f, 0.18f), blackMat, EchoSurfaceType.ExitGate, 1.56f);
                 spike.transform.localRotation = Quaternion.Euler(0f, 45f, 0f);
             }
-            // Horizontal riveted crossbars
             float[] crossYs = { 1.15f, 2.75f, 4.35f, 5.95f };
             for (int r = 0; r < crossYs.Length; r++)
             {
@@ -184,7 +220,7 @@ namespace Yanki.Levels.DarkNestLevel
 
             var exitMarker = new GameObject("ExitZone");
             exitMarker.transform.SetParent(gateRoot.transform, false);
-            exitMarker.transform.position = ExitPosition + Vector3.up * 0.7f;
+            exitMarker.transform.position = ExitPosition + Vector3.up * 0.05f;
             var echo = exitMarker.AddComponent<EchoTarget>();
             echo.surfaceType = EchoSurfaceType.ExitGate;
             echo.dotBrightness = 2.0f;
@@ -666,8 +702,9 @@ namespace Yanki.Levels.DarkNestLevel
             CreateCylinder(throneRoot.transform, "ThronePillar_FL", new Vector3(-13.5f, WallHeight * 0.5f, 24.5f), 1.35f, WallHeight, blackMat, EchoSurfaceType.Environment, 1.12f);
             CreateCylinder(throneRoot.transform, "ThronePillar_FR", new Vector3(13.5f, WallHeight * 0.5f, 24.5f), 1.35f, WallHeight, blackMat, EchoSurfaceType.Environment, 1.12f);
 
-            // Monumental Giant Owl Statue perched behind the royal throne
-            CreateGiantOwlStatue(throneRoot.transform, "GiantOwlStatue", new Vector3(0f, 0f, 44.6f), blackMat);
+            // Twin sentinel Giant Owl Statues flanking the north escape gate
+            CreateGiantOwlStatue(throneRoot.transform, "GiantOwlStatue_L", new Vector3(-14.5f, 0f, 44.5f), blackMat);
+            CreateGiantOwlStatue(throneRoot.transform, "GiantOwlStatue_R", new Vector3(14.5f, 0f, 44.5f), blackMat);
 
             // Royal honor-guard knight suits flanking the throne dais approach
             CreateKnightArmor(throneRoot.transform, "ThroneKnight_L", new Vector3(-6.2f, 0f, 27.6f), 180f, blackMat);
