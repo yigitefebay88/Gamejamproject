@@ -89,8 +89,6 @@ namespace Yanki.Levels.DarkNestLevel
         private CanvasGroup _hintGroup;
 
         private Image _crosshairDot;
-        private Image _shoutBarFill;
-        private Image _burstBarFill;
         private Image _sprayBarFill;
 
         private GameObject _threatIndicatorGroup;
@@ -615,9 +613,6 @@ namespace Yanki.Levels.DarkNestLevel
             _crosshairDot.raycastTarget = false;
             SetRect(_crosshairDot.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(6, 6), Vector2.zero);
 
-            _shoutBarFill = CreateBar(_hudPanel.transform, "ShoutReady", new Vector2(0.5f, 0.5f), new Vector2(52, 4), new Vector2(-30, -24), IceBlue);
-            _burstBarFill = CreateBar(_hudPanel.transform, "BurstReady", new Vector2(0.5f, 0.5f), new Vector2(52, 4), new Vector2(30, -24), SonarBlue);
-
             // Bottom-right Spray charge bar (bevelled medieval frame)
             _sprayLabelText = CreateText(_hudPanel.transform, "SprayLbl", "SPREY (SOL TIK)", 14, FontStyle.Bold, SprayTeal, TextAnchor.LowerRight);
             SetRect(_sprayLabelText.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(220, 22), new Vector2(-34, 56));
@@ -963,8 +958,6 @@ namespace Yanki.Levels.DarkNestLevel
             if (_heartsRow != null) _heartsRow.SetActive(showCastle);
             if (_distText != null) _distText.gameObject.SetActive(showCastle);
             if (_crosshairDot != null) _crosshairDot.gameObject.SetActive(showCastle);
-            if (_shoutBarFill != null) _shoutBarFill.transform.parent.gameObject.SetActive(showCastle);
-            if (_burstBarFill != null) _burstBarFill.transform.parent.gameObject.SetActive(showCastle);
             if (_sprayLabelText != null) _sprayLabelText.gameObject.SetActive(showCastle);
             if (_sprayBarBg != null) _sprayBarBg.SetActive(showCastle);
             if (_threatIndicatorGroup != null && !showCastle) _threatIndicatorGroup.SetActive(false);
@@ -1066,8 +1059,6 @@ namespace Yanki.Levels.DarkNestLevel
             int maxHealth,
             float lastEchoDist,
             float threatBlend01,
-            float shoutReady01,
-            float burstReady01,
             float sprayCharge01,
             bool isMuted,
             bool shouldFadeHint
@@ -1105,14 +1096,10 @@ namespace Yanki.Levels.DarkNestLevel
             }
 
             _muteText.text = isMuted ? "M: SESSİZ" : "M: SES AÇIK";
-            _shoutBarFill.fillAmount = shoutReady01;
-            _burstBarFill.fillAmount = burstReady01;
             _sprayBarFill.fillAmount = sprayCharge01;
 
             Color activeAccent = Color.Lerp(IceBlue, ThreatRed, threatBlend01);
             _crosshairDot.color = new Color(activeAccent.r, activeAccent.g, activeAccent.b, 0.72f);
-            _shoutBarFill.color = shoutReady01 >= 0.99f ? activeAccent : new Color(0.25f, 0.45f, 0.75f, 0.45f);
-            _burstBarFill.color = burstReady01 >= 0.99f ? Color.Lerp(SonarBlue, ThreatRed, threatBlend01) : new Color(0.2f, 0.35f, 0.65f, 0.4f);
 
             if (_damageFlash > 0f)
             {

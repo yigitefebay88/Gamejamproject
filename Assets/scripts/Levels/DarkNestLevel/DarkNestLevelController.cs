@@ -1020,8 +1020,6 @@ namespace Yanki.Levels.DarkNestLevel
                 _player.maxHealth,
                 _player.LastEchoDistance,
                 _sonar.ThreatBlend01,
-                _player.ShoutReady01,
-                _player.BurstReady01,
                 _player.SprayCharge01,
                 _audio.IsMuted,
                 _player.HasMoved && _player.HasShouted && _player.HasSprayed
@@ -1073,8 +1071,6 @@ namespace Yanki.Levels.DarkNestLevel
                 _player.maxHealth,
                 _player.LastEchoDistance,
                 0f,
-                _player.ShoutReady01,
-                _player.BurstReady01,
                 _player.SprayCharge01,
                 _audio.IsMuted,
                 _player.HasMoved
@@ -1440,8 +1436,6 @@ namespace Yanki.Levels.DarkNestLevel
                     _player.maxHealth,
                     _player.LastEchoDistance,
                     0f,
-                    _player.ShoutReady01,
-                    _player.BurstReady01,
                     _player.SprayCharge01,
                     _audio.IsMuted,
                     _player.HasMoved
@@ -1484,8 +1478,6 @@ namespace Yanki.Levels.DarkNestLevel
                 _player.maxHealth,
                 _player.LastEchoDistance,
                 _sonar.ThreatBlend01,
-                _player.ShoutReady01,
-                _player.BurstReady01,
                 _player.SprayCharge01,
                 _audio.IsMuted,
                 _player.HasMoved
@@ -1690,8 +1682,6 @@ namespace Yanki.Levels.DarkNestLevel
                 _player.maxHealth,
                 _player.LastEchoDistance,
                 _sonar.ThreatBlend01,
-                _player.ShoutReady01,
-                _player.BurstReady01,
                 _player.SprayCharge01,
                 _audio.IsMuted,
                 _player.HasMoved && _player.HasShouted
