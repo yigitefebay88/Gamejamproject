@@ -141,6 +141,13 @@ namespace Yanki.Levels.DarkNestLevel
                 ? 4
                 : Mathf.Clamp(PlayerPrefs.GetInt(PrefUnlockedChapter, 1), 1, 4);
 
+            // UI is built before the maps and enemies on purpose: if any later builder throws,
+            // the player still gets a working main menu instead of a black screen with no buttons.
+            var uiGo = new GameObject("DarkNestUI");
+            uiGo.transform.SetParent(transform, false);
+            _ui = uiGo.AddComponent<DarkNestUI>();
+            _ui.Initialize(this);
+
             // Sonar Point Cloud System
             var sonarGo = new GameObject("SonarDotSystem");
             sonarGo.transform.SetParent(transform, false);
@@ -247,11 +254,6 @@ namespace Yanki.Levels.DarkNestLevel
             _whale.SetActive(false);
 
             // UI
-            var uiGo = new GameObject("DarkNestUI");
-            uiGo.transform.SetParent(transform, false);
-            _ui = uiGo.AddComponent<DarkNestUI>();
-            _ui.Initialize(this);
-
             State = LevelState.Title;
             _ui.SetState(State);
             PositionTitleCamera(0f);
@@ -384,23 +386,37 @@ namespace Yanki.Levels.DarkNestLevel
         {
             if (blackOccluderMaterial == null)
             {
-                Shader s = Shader.Find("BatEcho/BlackOccluder");
-                if (s == null) s = Shader.Find("Universal Render Pipeline/Unlit");
-                blackOccluderMaterial = new Material(s) { name = "Runtime_BlackOccluder" };
-                blackOccluderMaterial.SetColor("_BaseColor", Color.black);
+                blackOccluderMaterial = CreateRuntimeMaterial("BatEcho/BlackOccluder", "Runtime_BlackOccluder");
+                if (blackOccluderMaterial != null) blackOccluderMaterial.SetColor("_BaseColor", Color.black);
             }
             if (sonarDotMaterial == null)
             {
-                Shader s = Shader.Find("BatEcho/SonarDot");
-                if (s == null) s = Shader.Find("Universal Render Pipeline/Unlit");
-                sonarDotMaterial = new Material(s) { name = "Runtime_SonarDot" };
+                sonarDotMaterial = CreateRuntimeMaterial("BatEcho/SonarDot", "Runtime_SonarDot");
             }
             if (waveRingMaterial == null)
             {
-                Shader s = Shader.Find("BatEcho/WaveRing");
-                if (s == null) s = Shader.Find("Universal Render Pipeline/Unlit");
-                waveRingMaterial = new Material(s) { name = "Runtime_WaveRing" };
+                waveRingMaterial = CreateRuntimeMaterial("BatEcho/WaveRing", "Runtime_WaveRing");
             }
+        }
+
+        /// <summary>
+        /// Builds a runtime material from a project shader, falling back through the built-in
+        /// shaders that always ship with a player build. Shader.Find returns null in a build when
+        /// the shader was stripped, and passing that null to the Material constructor throws and
+        /// aborts SetupLevel, which leaves the player on a black screen.
+        /// </summary>
+        private static Material CreateRuntimeMaterial(string shaderName, string materialName)
+        {
+            Shader s = Shader.Find(shaderName);
+            if (s == null) s = Shader.Find("Universal Render Pipeline/Unlit");
+            if (s == null) s = Shader.Find("Sprites/Default");
+            if (s == null) s = Shader.Find("Unlit/Color");
+            if (s == null)
+            {
+                Debug.LogError($"[DarkNest] Shader bulunamadi: {shaderName}. Materyal olusturulamadi.");
+                return null;
+            }
+            return new Material(s) { name = materialName };
         }
 
         public void StartLevel()
@@ -1020,8 +1036,6 @@ namespace Yanki.Levels.DarkNestLevel
                 _player.maxHealth,
                 _player.LastEchoDistance,
                 _sonar.ThreatBlend01,
-                _player.ShoutReady01,
-                _player.BurstReady01,
                 _player.SprayCharge01,
                 _audio.IsMuted,
                 _player.HasMoved && _player.HasShouted && _player.HasSprayed
@@ -1073,8 +1087,6 @@ namespace Yanki.Levels.DarkNestLevel
                 _player.maxHealth,
                 _player.LastEchoDistance,
                 0f,
-                _player.ShoutReady01,
-                _player.BurstReady01,
                 _player.SprayCharge01,
                 _audio.IsMuted,
                 _player.HasMoved
@@ -1440,8 +1452,6 @@ namespace Yanki.Levels.DarkNestLevel
                     _player.maxHealth,
                     _player.LastEchoDistance,
                     0f,
-                    _player.ShoutReady01,
-                    _player.BurstReady01,
                     _player.SprayCharge01,
                     _audio.IsMuted,
                     _player.HasMoved
@@ -1484,8 +1494,6 @@ namespace Yanki.Levels.DarkNestLevel
                 _player.maxHealth,
                 _player.LastEchoDistance,
                 _sonar.ThreatBlend01,
-                _player.ShoutReady01,
-                _player.BurstReady01,
                 _player.SprayCharge01,
                 _audio.IsMuted,
                 _player.HasMoved
@@ -1690,8 +1698,6 @@ namespace Yanki.Levels.DarkNestLevel
                 _player.maxHealth,
                 _player.LastEchoDistance,
                 _sonar.ThreatBlend01,
-                _player.ShoutReady01,
-                _player.BurstReady01,
                 _player.SprayCharge01,
                 _audio.IsMuted,
                 _player.HasMoved && _player.HasShouted
