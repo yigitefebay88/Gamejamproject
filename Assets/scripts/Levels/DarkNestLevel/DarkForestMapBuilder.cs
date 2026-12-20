@@ -20,9 +20,6 @@ namespace Yanki.Levels.DarkNestLevel
         public Vector3 BeaconPosition { get; private set; }
         public Vector3 OwlShadowStart { get; private set; }
         public Vector3 OwlShadowEnd { get; private set; }
-        public Vector3 PracticeCornerCenter { get; private set; }
-        public float PracticeCornerRadius { get; private set; }
-        public IReadOnlyList<Vector3> PracticeTargetPositions => _practiceTargets;
 
         public Vector3 DuelArenaCenter { get; private set; }
         public float DuelArenaRadius { get; private set; }
@@ -30,11 +27,8 @@ namespace Yanki.Levels.DarkNestLevel
         public Vector3 DuelOwlHome { get; private set; }
         public IReadOnlyList<Vector3> DuelOwlWaypoints => _duelWaypoints;
 
-        private readonly List<Vector3> _practiceTargets = new List<Vector3>();
         private readonly List<Vector3> _duelWaypoints = new List<Vector3>();
 
-        private static readonly Vector2 PracticeCornerLocal = new Vector2(-22f, -38f);
-        private const float PracticeClearingClearance = 8.5f;
         private static readonly Vector2 DuelArenaLocal = new Vector2(22f, -38f);
         private const float DuelArenaClearance = 11.5f;
 
@@ -84,7 +78,6 @@ namespace Yanki.Levels.DarkNestLevel
             BuildDenseTreesAndBranches(o);
             BuildFallenLogsAndBoulders(o);
             BuildCollapsedWellAndArch(o);
-            BuildPracticeCorner(o);
             BuildDuelArena(o);
 
             PlayerSpawnPosition = o + new Vector3(0f, 0.08f, -40f);
@@ -130,7 +123,6 @@ namespace Yanki.Levels.DarkNestLevel
                 else DestroyImmediate(child);
             }
             _crackedSlabs.Clear();
-            _practiceTargets.Clear();
             _duelWaypoints.Clear();
             _isCollapsing = false;
         }
@@ -273,8 +265,7 @@ namespace Yanki.Levels.DarkNestLevel
                     x = pathX + (x >= pathX ? minClearance + 1.2f : -(minClearance + 1.2f));
                 }
 
-                // Keep the practice clearing and the duel arena free of trunks.
-                PushOutOfClearing(ref x, ref z, PracticeCornerLocal, PracticeClearingClearance);
+                // Keep the duel arena free of trunks.
                 PushOutOfClearing(ref x, ref z, DuelArenaLocal, DuelArenaClearance);
 
                 float baseRadius = Mathf.Lerp(0.42f, 0.92f, (float)rng.NextDouble());
@@ -966,95 +957,6 @@ namespace Yanki.Levels.DarkNestLevel
                     restPos = slabGo.transform.position,
                     restRot = slabGo.transform.rotation
                 });
-            }
-        }
-
-        /// <summary>
-        /// A small lit clearing beside the spawn where the player can rehearse the shout tools
-        /// before walking into the dark: three posts at 6 / 12 / 18 m so the reach of F and Q
-        /// becomes visible, plus a signboard at the entrance.
-        /// </summary>
-        private void BuildPracticeCorner(Vector3 o)
-        {
-            _practiceTargets.Clear();
-
-            var root = new GameObject("PracticeCorner");
-            root.transform.SetParent(transform, false);
-
-            Vector3 center = o + new Vector3(PracticeCornerLocal.x, 0f, PracticeCornerLocal.y);
-            PracticeCornerCenter = center;
-            PracticeCornerRadius = 7f;
-
-            // Pale stone disc marks the clearing against the mossy floor.
-            CreateCylinder(root.transform, "PracticeFloor", center + new Vector3(0f, 0.02f, 0f), 7f, 0.04f, _stoneMat, EchoSurfaceType.Environment, 0.55f);
-
-            // Ring of short posts, with a gap on the east side facing the spawn.
-            const int postCount = 10;
-            for (int i = 0; i < postCount; i++)
-            {
-                float deg = i * (360f / postCount);
-                if (deg > 55f && deg < 125f) continue; // entrance gap
-                float rad = deg * Mathf.Deg2Rad;
-                Vector3 postPos = center + new Vector3(Mathf.Sin(rad) * 6.6f, 0.55f, Mathf.Cos(rad) * 6.6f);
-                CreateCylinder(root.transform, $"PracticePost_{i}", postPos, 0.13f, 1.1f, _barkMat, EchoSurfaceType.Environment, 0.7f);
-            }
-
-            // Three straw targets at increasing range, each a different echo colour.
-            EchoSurfaceType[] targetTypes = { EchoSurfaceType.Treasure, EchoSurfaceType.ExitGate, EchoSurfaceType.Nest };
-            string[] targetNames = { "Yakin", "Orta", "Uzak" };
-            float[] targetRanges = { 6f, 12f, 18f };
-            float[] targetRadii = { 0.42f, 0.36f, 0.30f };
-            for (int i = 0; i < targetRanges.Length; i++)
-            {
-                Vector3 targetPos = center + new Vector3(0f, 0f, targetRanges[i]);
-                BuildStrawTarget(root.transform, targetNames[i], targetPos, targetRadii[i], targetTypes[i]);
-                _practiceTargets.Add(targetPos + new Vector3(0f, 1.35f, 0f));
-            }
-
-            // Signboard at the entrance.
-            Vector3 signPos = center + new Vector3(6.9f, 0f, 0f);
-            CreateCylinder(root.transform, "PracticeSignPost", signPos + new Vector3(0f, 0.9f, 0f), 0.11f, 1.8f, _barkMat, EchoSurfaceType.Environment, 0.8f);
-            var board = CreateBox(root.transform, "PracticeSignBoard", signPos + new Vector3(0f, 1.75f, 0f), new Vector3(0.12f, 0.62f, 1.5f), _crackedStoneMat, EchoSurfaceType.Treasure, 1.0f);
-            board.transform.rotation = Quaternion.Euler(0f, 90f, 0f);
-        }
-
-        /// <summary>
-        /// A straw archery boss on a wooden A-frame stand: two splayed legs, a cross brace,
-        /// a bound straw disc and three painted rings on the face that looks back at the player.
-        /// </summary>
-        private void BuildStrawTarget(Transform parent, string name, Vector3 basePos, float radius, EchoSurfaceType type)
-        {
-            var root = new GameObject($"PracticeTarget_{name}");
-            root.transform.SetParent(parent, false);
-            root.transform.position = basePos;
-
-            const float bossY = 1.35f;
-
-            // Splayed legs read as a stand instead of a floating post.
-            for (int s = -1; s <= 1; s += 2)
-            {
-                var leg = CreateCylinder(root.transform, $"Leg_{s}", basePos + new Vector3(s * 0.26f, 0.48f, 0.10f), 0.055f, 0.95f, _barkMat, EchoSurfaceType.Environment, 0.8f);
-                leg.transform.rotation = Quaternion.Euler(0f, 0f, s * -13f);
-            }
-            CreateBox(root.transform, "CrossBrace", basePos + new Vector3(0f, 0.30f, 0f), new Vector3(0.62f, 0.07f, 0.07f), _barkMat, EchoSurfaceType.Environment, 0.8f);
-            CreateBox(root.transform, "FootBoard", basePos + new Vector3(0f, 0.05f, 0f), new Vector3(0.78f, 0.10f, 0.42f), _crackedStoneMat, EchoSurfaceType.Environment, 0.7f);
-
-            // Straw boss, axis along Z so the face points back at the player.
-            var boss = CreateCylinder(root.transform, "Boss", basePos + new Vector3(0f, bossY, 0f), radius, 0.24f, _stoneMat, type, 1.0f);
-            boss.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
-
-            // Painted rings, each a thin disc a little in front of the boss face.
-            float[] ringScales = { 0.72f, 0.46f, 0.20f };
-            for (int r = 0; r < ringScales.Length; r++)
-            {
-                var ring = CreateCylinder(root.transform, $"Ring_{r}", basePos + new Vector3(0f, bossY, -0.13f - r * 0.004f), radius * ringScales[r], 0.02f, r % 2 == 0 ? _crackedStoneMat : _stoneMat, type, 1.0f - r * 0.12f);
-                ring.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
-            }
-
-            // Rope bindings holding the straw to the frame: two bands across the face.
-            for (int b = -1; b <= 1; b += 2)
-            {
-                CreateBox(root.transform, $"Rope_{b}", basePos + new Vector3(0f, bossY + b * radius * 0.62f, -0.15f), new Vector3(radius * 2f, 0.035f, 0.02f), _barkMat, EchoSurfaceType.Environment, 0.9f);
             }
         }
 

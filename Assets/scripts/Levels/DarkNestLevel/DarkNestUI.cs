@@ -16,6 +16,25 @@ namespace Yanki.Levels.DarkNestLevel
         private Canvas _canvas;
         private Font _font;
         private Sprite _whiteSprite;
+        private Sprite _cardFrameSprite;
+        private Sprite _hudPlateSprite;
+        private Sprite _btnNormalSprite;
+        private Sprite _btnPrimarySprite;
+        private Sprite _btnHighlightSprite;
+        private Sprite _btnPressedSprite;
+        private Sprite _barFrameSprite;
+        private Sprite _barFillSprite;
+        private Sprite _cornerSprite;
+        private Sprite _heartFullSprite;
+        private Sprite _heartEmptySprite;
+        private Sprite _emblemSprite;
+        private Sprite _diamondSprite;
+
+        private GameObject _hudStatusCluster;
+        private GameObject _hudRightCluster;
+        private Image[] _heartIcons = new Image[0];
+        private GameObject _heartsRow;
+        private int _lastMaxHealth = -1;
 
         private GameObject _titlePanel;
         private GameObject _mainMenuGroup;
@@ -82,13 +101,20 @@ namespace Yanki.Levels.DarkNestLevel
         private float _damageFlash;
         private float _toastTimer;
 
-        private static readonly Color IceBlue = new Color(0.55f, 0.94f, 1.0f, 1f);
-        private static readonly Color SonarBlue = new Color(0.16f, 0.62f, 1.0f, 0.92f);
-        private static readonly Color SoftBlue = new Color(0.72f, 0.89f, 1.0f, 0.84f);
-        private static readonly Color ThreatRed = new Color(1.0f, 0.22f, 0.20f, 1f);
-        private static readonly Color GoldColor = new Color(1.0f, 0.85f, 0.30f, 1f);
-        private static readonly Color SprayTeal = new Color(0.45f, 1.0f, 0.88f, 1f);
-        private static readonly Color CardBg = new Color(0.01f, 0.04f, 0.09f, 0.90f);
+        // Blue-Black Medieval Sonar Palette
+        private static readonly Color AbyssBlack = new Color(0.012f, 0.024f, 0.050f, 1f);
+        private static readonly Color ObsidianBg = new Color(0.028f, 0.058f, 0.115f, 0.94f);
+        private static readonly Color MidnightSlate = new Color(0.045f, 0.105f, 0.200f, 0.95f);
+        private static readonly Color RoyalBlue = new Color(0.075f, 0.195f, 0.365f, 0.98f);
+        private static readonly Color SteelBlue = new Color(0.155f, 0.345f, 0.565f, 1f);
+        private static readonly Color IceBlue = new Color(0.58f, 0.92f, 1.0f, 1f);
+        private static readonly Color SonarBlue = new Color(0.18f, 0.60f, 1.0f, 0.96f);
+        private static readonly Color SoftBlue = new Color(0.70f, 0.85f, 0.96f, 0.88f);
+        private static readonly Color ThreatRed = new Color(0.96f, 0.25f, 0.24f, 1f);
+        private static readonly Color GoldColor = new Color(0.96f, 0.80f, 0.32f, 1f);
+        private static readonly Color SprayTeal = new Color(0.36f, 0.95f, 0.86f, 1f);
+        private static readonly Color StaminaCyan = new Color(0.24f, 0.82f, 0.98f, 1f);
+        private static readonly Color CardBg = new Color(0.024f, 0.055f, 0.115f, 0.95f);
 
         public void Initialize(DarkNestLevelController controller)
         {
@@ -102,6 +128,7 @@ namespace Yanki.Levels.DarkNestLevel
             tex.SetPixel(0, 0, Color.white);
             tex.Apply();
             _whiteSprite = Sprite.Create(tex, new Rect(0, 0, 1, 1), new Vector2(0.5f, 0.5f));
+            BuildProceduralUiSprites();
 
             var canvasGo = new GameObject("DarkNestHUDCanvas");
             canvasGo.transform.SetParent(transform, false);
@@ -164,53 +191,92 @@ namespace Yanki.Levels.DarkNestLevel
             bgBtn.transition = Selectable.Transition.None;
             bgBtn.onClick.AddListener(controller.TriggerMenuEchoPulse);
 
-            // Minimal corner status badges
-            _menuBestTimeText = CreateText(_titlePanel.transform, "BestTimeBadge", "EN İYİ SÜRE: --:--", 18, FontStyle.Bold, GoldColor, TextAnchor.UpperLeft);
-            SetRect(_menuBestTimeText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(360, 32), new Vector2(40, -32));
+            // Framed corner status badges (medieval blue-black plates)
+            var bestBadge = CreateHudPlate(_titlePanel.transform, "BestTimeBadgeBg", new Vector2(0f, 1f), new Vector2(284, 44), new Vector2(34, -28));
+            _menuBestTimeText = CreateText(bestBadge.transform, "BestTimeBadge", "EN İYİ SÜRE: --:--", 17, FontStyle.Bold, GoldColor, TextAnchor.MiddleCenter);
+            SetRect(_menuBestTimeText.rectTransform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            AddTextShadow(_menuBestTimeText);
 
-            var chapterBadge = CreateText(_titlePanel.transform, "ChapterBadge", "4 BÖLÜMLÜ HİKÂYE", 15, FontStyle.Bold, new Color(0.50f, 0.82f, 1.0f, 0.72f), TextAnchor.UpperRight);
-            SetRect(chapterBadge.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(320, 30), new Vector2(-40, -32));
+            var chapterBadgeBg = CreateHudPlate(_titlePanel.transform, "ChapterBadgeBg", new Vector2(1f, 1f), new Vector2(246, 44), new Vector2(-34, -28));
+            var chapterBadge = CreateText(chapterBadgeBg.transform, "ChapterBadge", "4 BÖLÜMLÜ HİKÂYE", 15, FontStyle.Bold, IceBlue, TextAnchor.MiddleCenter);
+            SetRect(chapterBadge.rectTransform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            AddTextShadow(chapterBadge);
 
-            var clickHint = CreateText(_titlePanel.transform, "EchoClickHint", "Boşluğa tıkla veya F'ye bas: Şatoda yankı yay", 16, FontStyle.Italic, new Color(0.55f, 0.88f, 1.0f, 0.62f), TextAnchor.LowerCenter);
-            SetRect(clickHint.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(640, 30), new Vector2(0, 28));
+            var clickHint = CreateText(_titlePanel.transform, "EchoClickHint", "Boşluğa tıkla veya F'ye bas: Şatoda yankı yay", 16, FontStyle.Italic, new Color(0.62f, 0.88f, 1.0f, 0.72f), TextAnchor.LowerCenter);
+            SetRect(clickHint.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(640, 30), new Vector2(0, 26));
+            AddTextShadow(clickHint);
 
-            var verText = CreateText(_titlePanel.transform, "VersionText", "v1.0  ·  M: Ses", 15, FontStyle.Normal, new Color(0.45f, 0.72f, 0.96f, 0.55f), TextAnchor.LowerRight);
-            SetRect(verText.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(220, 28), new Vector2(-40, 28));
+            var verText = CreateText(_titlePanel.transform, "VersionText", "v1.0  ·  M: Ses", 15, FontStyle.Normal, new Color(0.52f, 0.76f, 0.96f, 0.65f), TextAnchor.LowerRight);
+            SetRect(verText.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(220, 28), new Vector2(-36, 26));
 
-            // === Main Menu Center Group (positioned so the dotted castle entrance arch frames cleanly behind) ===
+            // === Main Menu Center Group (hanging riveted medieval board inspired by bundle) ===
             _mainMenuGroup = CreatePanel(_titlePanel.transform, "MainMenuGroup", new Color(0f, 0f, 0f, 0f));
             _mainMenuGroup.GetComponent<Image>().raycastTarget = false;
 
             _titleLogoText = CreateText(_mainMenuGroup.transform, "TitleLogo", "YANKI", 104, FontStyle.Bold, IceBlue, TextAnchor.MiddleCenter);
             SetRect(_titleLogoText.rectTransform, new Vector2(0.5f, 0.855f), new Vector2(0.5f, 0.855f), new Vector2(760, 118), Vector2.zero);
+            AddTextShadow(_titleLogoText, new Vector2(0f, -4f), new Color(0f, 0f, 0f, 0.85f));
+            var logoOutline = _titleLogoText.gameObject.AddComponent<Outline>();
+            logoOutline.effectColor = new Color(0.02f, 0.08f, 0.18f, 0.95f);
+            logoOutline.effectDistance = new Vector2(2.5f, -2.5f);
 
-            var accentLine = CreatePanel(_mainMenuGroup.transform, "AccentLine", new Color(0.35f, 0.86f, 1.0f, 0.72f));
+            var accentLine = CreatePanel(_mainMenuGroup.transform, "AccentLine", new Color(0.36f, 0.86f, 1.0f, 0.78f));
             accentLine.GetComponent<Image>().raycastTarget = false;
-            SetRect(accentLine.GetComponent<RectTransform>(), new Vector2(0.5f, 0.785f), new Vector2(0.5f, 0.785f), new Vector2(340, 2), Vector2.zero);
+            SetRect(accentLine.GetComponent<RectTransform>(), new Vector2(0.5f, 0.785f), new Vector2(0.5f, 0.785f), new Vector2(360, 2), Vector2.zero);
+
+            var diamondGo = new GameObject("AccentDiamond");
+            diamondGo.transform.SetParent(_mainMenuGroup.transform, false);
+            var diamondImg = diamondGo.AddComponent<Image>();
+            diamondImg.sprite = _diamondSprite;
+            diamondImg.color = IceBlue;
+            diamondImg.raycastTarget = false;
+            SetRect(diamondImg.rectTransform, new Vector2(0.5f, 0.785f), new Vector2(0.5f, 0.785f), new Vector2(18, 18), Vector2.zero);
 
             var sub = CreateText(_mainMenuGroup.transform, "Subtitle", "PRENS BAYKUŞUN ŞATOSU", 23, FontStyle.Bold, GoldColor, TextAnchor.MiddleCenter);
-            SetRect(sub.rectTransform, new Vector2(0.5f, 0.748f), new Vector2(0.5f, 0.748f), new Vector2(720, 36), Vector2.zero);
+            SetRect(sub.rectTransform, new Vector2(0.5f, 0.746f), new Vector2(0.5f, 0.746f), new Vector2(720, 36), Vector2.zero);
+            AddTextShadow(sub, new Vector2(0f, -2f), new Color(0f, 0f, 0f, 0.88f));
 
-            // Compact vertical button stack sitting cleanly in the open lower doorway
-            var playBtn = CreateButton(_mainMenuGroup.transform, "PlayBtn", "OYNA", new Vector2(280, 56), true);
-            SetRect(playBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0.395f), new Vector2(0.5f, 0.395f), new Vector2(280, 56), Vector2.zero);
+            // Hanging blue-black medieval signboard with riveted corners & chain links
+            var boardAnchor = new GameObject("MenuBoardRoot");
+            boardAnchor.transform.SetParent(_mainMenuGroup.transform, false);
+            var boardAnchorRt = boardAnchor.AddComponent<RectTransform>();
+            SetRect(boardAnchorRt, new Vector2(0.5f, 0.275f), new Vector2(0.5f, 0.275f), new Vector2(348, 356), Vector2.zero);
+
+            BuildHangingChains(boardAnchor.transform, 178f);
+
+            var menuBoard = new GameObject("MenuBoard");
+            menuBoard.transform.SetParent(boardAnchor.transform, false);
+            var boardImg = menuBoard.AddComponent<Image>();
+            boardImg.sprite = _cardFrameSprite;
+            boardImg.type = Image.Type.Sliced;
+            boardImg.color = new Color(1f, 1f, 1f, 0.92f);
+            boardImg.raycastTarget = false;
+            SetRect(boardImg.rectTransform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+
+            // Inner decorative rule inside the hanging board
+            var boardTopRule = CreatePanel(menuBoard.transform, "TopRule", new Color(0.28f, 0.72f, 0.98f, 0.45f));
+            boardTopRule.GetComponent<Image>().raycastTarget = false;
+            SetRect(boardTopRule.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(260, 2), new Vector2(0, -24));
+
+            var playBtn = CreateButton(menuBoard.transform, "PlayBtn", "▸ OYNA", new Vector2(276, 56), true);
+            SetRect(playBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(276, 56), new Vector2(0, -42));
             _playBtnOutline = playBtn.GetComponent<Outline>();
             playBtn.onClick.AddListener(controller.StartLevel);
 
-            var selectBtn = CreateButton(_mainMenuGroup.transform, "LevelSelectBtn", "BÖLÜM SEÇ", new Vector2(280, 48));
-            SetRect(selectBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0.326f), new Vector2(0.5f, 0.326f), new Vector2(280, 48), Vector2.zero);
+            var selectBtn = CreateButton(menuBoard.transform, "LevelSelectBtn", "BÖLÜM SEÇ", new Vector2(276, 48));
+            SetRect(selectBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(276, 48), new Vector2(0, -108));
             selectBtn.onClick.AddListener(OpenLevelSelect);
 
-            var howBtn = CreateButton(_mainMenuGroup.transform, "HowToPlayBtn", "NASIL OYNANIR", new Vector2(280, 46));
-            SetRect(howBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0.264f), new Vector2(0.5f, 0.264f), new Vector2(280, 46), Vector2.zero);
+            var howBtn = CreateButton(menuBoard.transform, "HowToPlayBtn", "NASIL OYNANIR", new Vector2(276, 46));
+            SetRect(howBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(276, 46), new Vector2(0, -166));
             howBtn.onClick.AddListener(OpenHowToPlay);
 
-            var settingsBtn = CreateButton(_mainMenuGroup.transform, "SettingsBtn", "AYARLAR", new Vector2(280, 46));
-            SetRect(settingsBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0.204f), new Vector2(0.5f, 0.204f), new Vector2(280, 46), Vector2.zero);
+            var settingsBtn = CreateButton(menuBoard.transform, "SettingsBtn", "AYARLAR", new Vector2(276, 46));
+            SetRect(settingsBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(276, 46), new Vector2(0, -222));
             settingsBtn.onClick.AddListener(OpenSettings);
 
-            var quitBtn = CreateButton(_mainMenuGroup.transform, "QuitBtn", "ÇIKIŞ", new Vector2(280, 44));
-            SetRect(quitBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0.144f), new Vector2(0.5f, 0.144f), new Vector2(280, 44), Vector2.zero);
+            var quitBtn = CreateButton(menuBoard.transform, "QuitBtn", "ÇIKIŞ", new Vector2(276, 44));
+            SetRect(quitBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(276, 44), new Vector2(0, -278));
             quitBtn.onClick.AddListener(controller.QuitGame);
 
             // === Sub-panels ===
@@ -423,10 +489,13 @@ namespace Yanki.Levels.DarkNestLevel
 
                 var img = _chapterButtons[i].GetComponent<Image>();
                 if (img != null)
-                    img.color = isOpen ? new Color(0.05f, 0.22f, 0.44f, 0.92f) : new Color(0.03f, 0.04f, 0.07f, 0.72f);
+                {
+                    img.sprite = isOpen ? _btnPrimarySprite : _btnNormalSprite;
+                    img.color = isOpen ? Color.white : new Color(0.55f, 0.60f, 0.68f, 0.68f);
+                }
 
                 if (_chapterOutlines[i] != null)
-                    _chapterOutlines[i].effectColor = isOpen ? new Color(0.45f, 0.92f, 1.0f, 0.88f) : new Color(0.28f, 0.30f, 0.36f, 0.42f);
+                    _chapterOutlines[i].effectColor = isOpen ? new Color(0.45f, 0.92f, 1.0f, 0.85f) : new Color(0.22f, 0.28f, 0.36f, 0.38f);
 
                 if (_chapterTitleTexts[i] != null)
                     _chapterTitleTexts[i].color = isOpen ? IceBlue : new Color(0.42f, 0.45f, 0.50f, 0.75f);
@@ -458,31 +527,78 @@ namespace Yanki.Levels.DarkNestLevel
             _hudPanel = CreatePanel(root, "HudPanel", new Color(0f, 0f, 0f, 0f));
             _hudPanel.GetComponent<Image>().raycastTarget = false;
 
-            _objectiveText = CreateText(_hudPanel.transform, "ObjText", "KISIM 1/3: F ile rakamları bul", 21, FontStyle.Bold, IceBlue, TextAnchor.UpperLeft);
-            SetRect(_objectiveText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(680, 36), new Vector2(36, -28));
+            // === Top-Left Medieval Status Cluster (emblem box + stacked objective, hearts, stamina, treasure) ===
+            _hudStatusCluster = CreateHudPlate(_hudPanel.transform, "HudStatusCluster", new Vector2(0f, 1f), new Vector2(520, 152), new Vector2(28, -22));
 
-            _treasureText = CreateText(_hudPanel.transform, "TreasureText", "HAZİNE: 0 / 5", 20, FontStyle.Normal, GoldColor, TextAnchor.UpperLeft);
-            SetRect(_treasureText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(420, 30), new Vector2(36, -64));
+            // Left framed crest box (mirrors bundle portrait box)
+            var crestBox = new GameObject("EmblemFrame");
+            crestBox.transform.SetParent(_hudStatusCluster.transform, false);
+            var crestBoxImg = crestBox.AddComponent<Image>();
+            crestBoxImg.sprite = _cardFrameSprite;
+            crestBoxImg.type = Image.Type.Sliced;
+            crestBoxImg.color = Color.white;
+            crestBoxImg.raycastTarget = false;
+            SetRect(crestBoxImg.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(88, 88), new Vector2(16, 0));
 
-            _healthText = CreateText(_hudPanel.transform, "HealthText", "CAN: ♥♥♥", 22, FontStyle.Bold, new Color(1.0f, 0.42f, 0.42f, 0.95f), TextAnchor.UpperLeft);
-            SetRect(_healthText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(300, 32), new Vector2(36, -98));
+            var emblemGo = new GameObject("EmblemIcon");
+            emblemGo.transform.SetParent(crestBox.transform, false);
+            var emblemImg = emblemGo.AddComponent<Image>();
+            emblemImg.sprite = _emblemSprite;
+            emblemImg.color = IceBlue;
+            emblemImg.raycastTarget = false;
+            SetRect(emblemImg.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(62, 62), Vector2.zero);
 
-            _staminaLabelText = CreateText(_hudPanel.transform, "StaminaLabel", "STAMİNA", 15, FontStyle.Bold, IceBlue, TextAnchor.UpperLeft);
-            SetRect(_staminaLabelText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(180, 20), new Vector2(36, -134));
-            _staminaBarFill = CreateBar(_hudPanel.transform, "StaminaBar", new Vector2(0f, 1f), new Vector2(190, 10), new Vector2(131, -160), new Color(0.28f, 0.90f, 1.0f, 0.95f));
+            // Right stacked status elements
+            _objectiveText = CreateText(_hudStatusCluster.transform, "ObjText", "KISIM 1/3: F ile rakamları bul", 18, FontStyle.Bold, IceBlue, TextAnchor.MiddleLeft);
+            SetRect(_objectiveText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(394, 30), new Vector2(116, -16));
+            AddTextShadow(_objectiveText);
+
+            _heartsRow = new GameObject("HeartsRow");
+            _heartsRow.transform.SetParent(_hudStatusCluster.transform, false);
+            var heartsRt = _heartsRow.AddComponent<RectTransform>();
+            SetRect(heartsRt, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(210, 28), new Vector2(116, -50));
+
+            // Keep _healthText alive as fallback hidden readout for compatibility
+            _healthText = CreateText(_hudStatusCluster.transform, "HealthText", "", 1, FontStyle.Normal, Color.clear, TextAnchor.MiddleLeft);
+            _healthText.gameObject.SetActive(false);
+
+            _treasureText = CreateText(_hudStatusCluster.transform, "TreasureText", "HAZİNE: 0 / 5", 17, FontStyle.Bold, GoldColor, TextAnchor.MiddleLeft);
+            SetRect(_treasureText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(394, 24), new Vector2(116, -84));
+            AddTextShadow(_treasureText);
+
+            _staminaLabelText = CreateText(_hudStatusCluster.transform, "StaminaLabel", "STAMİNA", 12, FontStyle.Bold, StaminaCyan, TextAnchor.MiddleLeft);
+            SetRect(_staminaLabelText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(170, 16), new Vector2(116, -111));
+            _staminaBarFill = CreateBar(_hudStatusCluster.transform, "StaminaBar", new Vector2(0f, 1f), new Vector2(240, 12), new Vector2(236, -133), StaminaCyan);
             _staminaBarBg = _staminaBarFill.transform.parent.gameObject;
             _staminaLabelText.gameObject.SetActive(false);
             _staminaBarBg.SetActive(false);
 
-            _distText = CreateText(_hudPanel.transform, "DistText", "DERİNLİK: --", 23, FontStyle.Bold, IceBlue, TextAnchor.UpperRight);
-            SetRect(_distText.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(360, 36), new Vector2(-36, -28));
+            // === Top-Right Telemetry & Threat Plate ===
+            _hudRightCluster = CreateHudPlate(_hudPanel.transform, "HudRightCluster", new Vector2(1f, 1f), new Vector2(290, 82), new Vector2(-28, -22));
 
-            _threatAlertText = CreateText(_hudPanel.transform, "ThreatAlert", "BAYKUŞ YAKLAŞIYOR!", 22, FontStyle.Bold, ThreatRed, TextAnchor.UpperRight);
-            SetRect(_threatAlertText.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(360, 32), new Vector2(-36, -64));
-            _threatAlertText.gameObject.SetActive(false);
+            _distText = CreateText(_hudRightCluster.transform, "DistText", "DERİNLİK: --", 21, FontStyle.Bold, IceBlue, TextAnchor.MiddleRight);
+            SetRect(_distText.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(256, 30), new Vector2(-18, -14));
+            AddTextShadow(_distText);
 
-            _muteText = CreateText(_hudPanel.transform, "MuteText", "M: SES AÇIK", 15, FontStyle.Normal, new Color(0.42f, 0.68f, 0.95f, 0.65f), TextAnchor.UpperRight);
-            SetRect(_muteText.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(220, 26), new Vector2(-36, -98));
+            _muteText = CreateText(_hudRightCluster.transform, "MuteText", "M: SES AÇIK", 14, FontStyle.Bold, new Color(0.54f, 0.78f, 0.96f, 0.80f), TextAnchor.MiddleRight);
+            SetRect(_muteText.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(220, 22), new Vector2(-18, -48));
+
+            var threatPlate = new GameObject("ThreatAlertPlate");
+            threatPlate.transform.SetParent(_hudPanel.transform, false);
+            var threatPlateImg = threatPlate.AddComponent<Image>();
+            threatPlateImg.sprite = _hudPlateSprite;
+            threatPlateImg.type = Image.Type.Sliced;
+            threatPlateImg.color = new Color(0.32f, 0.04f, 0.05f, 0.92f);
+            threatPlateImg.raycastTarget = false;
+            SetRect(threatPlateImg.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(290, 38), new Vector2(-28, -112));
+            var threatOl = threatPlate.AddComponent<Outline>();
+            threatOl.effectColor = new Color(0.96f, 0.25f, 0.24f, 0.85f);
+            threatOl.effectDistance = new Vector2(1.5f, -1.5f);
+
+            _threatAlertText = CreateText(threatPlate.transform, "ThreatAlert", "BAYKUŞ YAKLAŞIYOR!", 17, FontStyle.Bold, ThreatRed, TextAnchor.MiddleCenter);
+            SetRect(_threatAlertText.rectTransform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            AddTextShadow(_threatAlertText);
+            threatPlate.SetActive(false);
 
             // Center crosshair & shout bars
             var dotGo = new GameObject("CrosshairDot");
@@ -495,10 +611,11 @@ namespace Yanki.Levels.DarkNestLevel
             _shoutBarFill = CreateBar(_hudPanel.transform, "ShoutReady", new Vector2(0.5f, 0.5f), new Vector2(52, 4), new Vector2(-30, -24), IceBlue);
             _burstBarFill = CreateBar(_hudPanel.transform, "BurstReady", new Vector2(0.5f, 0.5f), new Vector2(52, 4), new Vector2(30, -24), SonarBlue);
 
-            // Bottom-right Spray charge bar
-            _sprayLabelText = CreateText(_hudPanel.transform, "SprayLbl", "SPREY (SOL TIK)", 15, FontStyle.Bold, SprayTeal, TextAnchor.LowerRight);
-            SetRect(_sprayLabelText.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(220, 24), new Vector2(-36, 52));
-            _sprayBarFill = CreateBar(_hudPanel.transform, "SprayBar", new Vector2(1f, 0f), new Vector2(180, 10), new Vector2(-36, 36), SprayTeal, new Vector2(1f, 0f));
+            // Bottom-right Spray charge bar (bevelled medieval frame)
+            _sprayLabelText = CreateText(_hudPanel.transform, "SprayLbl", "SPREY (SOL TIK)", 14, FontStyle.Bold, SprayTeal, TextAnchor.LowerRight);
+            SetRect(_sprayLabelText.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(220, 22), new Vector2(-34, 56));
+            AddTextShadow(_sprayLabelText);
+            _sprayBarFill = CreateBar(_hudPanel.transform, "SprayBar", new Vector2(1f, 0f), new Vector2(196, 14), new Vector2(-34, 34), SprayTeal, new Vector2(1f, 0f));
             _sprayBarBg = _sprayBarFill.transform.parent.gameObject;
 
             // Center toast notification
@@ -515,10 +632,9 @@ namespace Yanki.Levels.DarkNestLevel
             _guideArrowGroup.GetComponent<Image>().raycastTarget = false;
             SetRect(_guideArrowGroup.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(260, 124), new Vector2(0, -24));
 
-            // Dark plate behind the arrow so it stays readable over bright water and dark rock alike.
-            var arrowPlate = CreatePanel(_guideArrowGroup.transform, "ArrowPlate", new Color(0.02f, 0.06f, 0.11f, 0.74f));
+            // Dark riveted plate behind the arrow so it stays readable over bright water and dark rock alike.
+            var arrowPlate = CreateHudPlate(_guideArrowGroup.transform, "ArrowPlate", new Vector2(0.5f, 0.5f), new Vector2(256, 120), Vector2.zero);
             arrowPlate.GetComponent<Image>().raycastTarget = false;
-            SetRect(arrowPlate.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(252, 118), Vector2.zero);
 
             var arrowRotateGo = new GameObject("ArrowRotator");
             arrowRotateGo.transform.SetParent(_guideArrowGroup.transform, false);
@@ -552,60 +668,81 @@ namespace Yanki.Levels.DarkNestLevel
             SetRect(_threatIndicatorLabel.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(260, 24), new Vector2(0, -68));
             _threatIndicatorGroup.SetActive(false);
 
-            // Bottom fading controls hint
+            // Bottom fading controls hint inside sleek blue-black bar
             var hintGo = new GameObject("HintGroup");
             hintGo.transform.SetParent(_hudPanel.transform, false);
             _hintGroup = hintGo.AddComponent<CanvasGroup>();
             var hintRt = hintGo.AddComponent<RectTransform>();
-            SetRect(hintRt, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(1020, 42), new Vector2(0, 26));
+            SetRect(hintRt, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(960, 40), new Vector2(0, 24));
+
+            var hintPlate = hintGo.AddComponent<Image>();
+            hintPlate.sprite = _hudPlateSprite;
+            hintPlate.type = Image.Type.Sliced;
+            hintPlate.color = new Color(1f, 1f, 1f, 0.80f);
+            hintPlate.raycastTarget = false;
+
             _hintText = CreateText(
                 hintGo.transform,
                 "HintText",
                 "F: Bağır & Aydınlat   ·   Sol Tık: Baykuş Savar Sprey   ·   WASD: Yürü   ·   Esc: Duraklat",
-                18,
-                FontStyle.Normal,
-                new Color(0.60f, 0.88f, 1.0f, 0.80f),
+                17,
+                FontStyle.Bold,
+                new Color(0.72f, 0.90f, 1.0f, 0.90f),
                 TextAnchor.MiddleCenter
             );
-            SetRect(_hintText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(1000, 38), Vector2.zero);
+            SetRect(_hintText.rectTransform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            AddTextShadow(_hintText);
         }
 
         private void BuildPausePanel(Transform root, DarkNestLevelController controller)
         {
-            _pausePanel = CreatePanel(root, "PausePanel", new Color(0f, 0f, 0f, 0.68f));
-            var title = CreateText(_pausePanel.transform, "PauseTitle", "DURAKLATILDI", 58, FontStyle.Bold, IceBlue, TextAnchor.MiddleCenter);
-            SetRect(title.rectTransform, new Vector2(0.5f, 0.64f), new Vector2(0.5f, 0.64f), new Vector2(640, 80), Vector2.zero);
+            _pausePanel = CreatePanel(root, "PausePanel", new Color(0.01f, 0.02f, 0.05f, 0.72f));
+            var card = CreateCardPanel(_pausePanel.transform, "PauseCard", new Vector2(440, 380));
 
-            var resume = CreateButton(_pausePanel.transform, "ResumeBtn", "DEVAM ET", new Vector2(270, 58), true);
-            SetRect(resume.GetComponent<RectTransform>(), new Vector2(0.5f, 0.49f), new Vector2(0.5f, 0.49f), new Vector2(270, 58), Vector2.zero);
+            var title = CreateText(card.transform, "PauseTitle", "DURAKLATILDI", 42, FontStyle.Bold, IceBlue, TextAnchor.MiddleCenter);
+            SetRect(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(380, 60), new Vector2(0, -44));
+            AddTextShadow(title);
+
+            var divider = CreatePanel(card.transform, "Divider", new Color(0.32f, 0.80f, 1.0f, 0.45f));
+            divider.GetComponent<Image>().raycastTarget = false;
+            SetRect(divider.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(320, 2), new Vector2(0, -108));
+
+            var resume = CreateButton(card.transform, "ResumeBtn", "▸ DEVAM ET", new Vector2(280, 56), true);
+            SetRect(resume.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(280, 56), new Vector2(0, -138));
             resume.onClick.AddListener(controller.ResumeLevel);
 
-            var restart = CreateButton(_pausePanel.transform, "RestartBtn", "YENİDEN BAŞLA", new Vector2(270, 54));
-            SetRect(restart.GetComponent<RectTransform>(), new Vector2(0.5f, 0.39f), new Vector2(0.5f, 0.39f), new Vector2(270, 54), Vector2.zero);
+            var restart = CreateButton(card.transform, "RestartBtn", "YENİDEN BAŞLA", new Vector2(280, 52));
+            SetRect(restart.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(280, 52), new Vector2(0, -206));
             restart.onClick.AddListener(controller.RestartLevel);
 
-            var menu = CreateButton(_pausePanel.transform, "MainMenuBtn", "ANA MENÜ", new Vector2(270, 52));
-            SetRect(menu.GetComponent<RectTransform>(), new Vector2(0.5f, 0.295f), new Vector2(0.5f, 0.295f), new Vector2(270, 52), Vector2.zero);
+            var menu = CreateButton(card.transform, "MainMenuBtn", "ANA MENÜ", new Vector2(280, 50));
+            SetRect(menu.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(280, 50), new Vector2(0, -270));
             menu.onClick.AddListener(controller.ReturnToMainMenu);
         }
 
         private void BuildEndPanel(Transform root, DarkNestLevelController controller)
         {
-            _endPanel = CreatePanel(root, "EndPanel", new Color(0f, 0.02f, 0.05f, 0.80f));
+            _endPanel = CreatePanel(root, "EndPanel", new Color(0.01f, 0.02f, 0.05f, 0.82f));
+            var card = CreateCardPanel(_endPanel.transform, "EndCard", new Vector2(760, 490));
 
-            _endTitleText = CreateText(_endPanel.transform, "EndTitle", "", 60, FontStyle.Bold, IceBlue, TextAnchor.MiddleCenter);
-            SetRect(_endTitleText.rectTransform, new Vector2(0.5f, 0.66f), new Vector2(0.5f, 0.66f), new Vector2(880, 88), Vector2.zero);
+            _endTitleText = CreateText(card.transform, "EndTitle", "", 46, FontStyle.Bold, IceBlue, TextAnchor.MiddleCenter);
+            SetRect(_endTitleText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(680, 110), new Vector2(0, -34));
+            AddTextShadow(_endTitleText);
 
-            _endStatsText = CreateText(_endPanel.transform, "EndStats", "", 24, FontStyle.Normal, new Color(0.76f, 0.94f, 1f, 0.94f), TextAnchor.MiddleCenter);
-            _endStatsText.lineSpacing = 1.55f;
-            SetRect(_endStatsText.rectTransform, new Vector2(0.5f, 0.49f), new Vector2(0.5f, 0.49f), new Vector2(760, 175), Vector2.zero);
+            var divider = CreatePanel(card.transform, "Divider", new Color(0.32f, 0.80f, 1.0f, 0.45f));
+            divider.GetComponent<Image>().raycastTarget = false;
+            SetRect(divider.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(560, 2), new Vector2(0, -148));
 
-            var replay = CreateButton(_endPanel.transform, "ReplayBtn", "TEKRAR OYNA", new Vector2(270, 60), true);
-            SetRect(replay.GetComponent<RectTransform>(), new Vector2(0.5f, 0.31f), new Vector2(0.5f, 0.31f), new Vector2(270, 60), Vector2.zero);
+            _endStatsText = CreateText(card.transform, "EndStats", "", 22, FontStyle.Normal, SoftBlue, TextAnchor.MiddleCenter);
+            _endStatsText.lineSpacing = 1.5f;
+            SetRect(_endStatsText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(660, 175), new Vector2(0, -166));
+
+            var replay = CreateButton(card.transform, "ReplayBtn", "▸ TEKRAR OYNA", new Vector2(276, 56), true);
+            SetRect(replay.GetComponent<RectTransform>(), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(276, 56), new Vector2(-148, 42));
             replay.onClick.AddListener(controller.RestartLevel);
 
-            var menu = CreateButton(_endPanel.transform, "EndMenuBtn", "ANA MENÜ", new Vector2(270, 52));
-            SetRect(menu.GetComponent<RectTransform>(), new Vector2(0.5f, 0.22f), new Vector2(0.5f, 0.22f), new Vector2(270, 52), Vector2.zero);
+            var menu = CreateButton(card.transform, "EndMenuBtn", "ANA MENÜ", new Vector2(256, 56));
+            SetRect(menu.GetComponent<RectTransform>(), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(256, 56), new Vector2(148, 42));
             menu.onClick.AddListener(controller.ReturnToMainMenu);
         }
 
@@ -807,9 +944,11 @@ namespace Yanki.Levels.DarkNestLevel
         public void SetChapterHudMode(bool isForest)
         {
             bool showCastle = !isForest;
+            if (_hudStatusCluster != null) _hudStatusCluster.SetActive(showCastle);
+            if (_hudRightCluster != null) _hudRightCluster.SetActive(showCastle);
             if (_objectiveText != null) _objectiveText.gameObject.SetActive(showCastle);
             if (_treasureText != null) _treasureText.gameObject.SetActive(showCastle);
-            if (_healthText != null) _healthText.gameObject.SetActive(showCastle);
+            if (_heartsRow != null) _heartsRow.SetActive(showCastle);
             if (_distText != null) _distText.gameObject.SetActive(showCastle);
             if (_crosshairDot != null) _crosshairDot.gameObject.SetActive(showCastle);
             if (_shoutBarFill != null) _shoutBarFill.transform.parent.gameObject.SetActive(showCastle);
@@ -817,7 +956,12 @@ namespace Yanki.Levels.DarkNestLevel
             if (_sprayLabelText != null) _sprayLabelText.gameObject.SetActive(showCastle);
             if (_sprayBarBg != null) _sprayBarBg.SetActive(showCastle);
             if (_threatIndicatorGroup != null && !showCastle) _threatIndicatorGroup.SetActive(false);
-            if (_threatAlertText != null) _threatAlertText.text = "BAYKUŞ YAKLAŞIYOR!";
+            if (_threatAlertText != null)
+            {
+                _threatAlertText.text = "BAYKUŞ YAKLAŞIYOR!";
+                if (!showCastle && _threatAlertText.transform.parent != null)
+                    _threatAlertText.transform.parent.gameObject.SetActive(false);
+            }
             SetSwimStamina(false, 1f, false);
             if (_hintText != null)
             {
@@ -934,15 +1078,14 @@ namespace Yanki.Levels.DarkNestLevel
                 }
             }
 
-            string hearts = "";
-            for (int i = 0; i < maxHealth; i++) hearts += i < health ? "♥" : "♡";
-            _healthText.text = $"CAN: {hearts}";
+            UpdateHeartIcons(health, maxHealth);
 
             _distText.text = lastEchoDist >= 0f ? $"DERİNLİK: {lastEchoDist:F1} m" : "DERİNLİK: --";
             _distText.color = Color.Lerp(IceBlue, ThreatRed, threatBlend01);
 
             bool showThreat = threatBlend01 > 0.28f;
-            _threatAlertText.gameObject.SetActive(showThreat);
+            if (_threatAlertText.transform.parent != null)
+                _threatAlertText.transform.parent.gameObject.SetActive(showThreat);
             if (showThreat)
             {
                 float blink = 0.65f + 0.35f * Mathf.Sin(Time.time * Mathf.Lerp(5f, 12f, threatBlend01));
@@ -1006,12 +1149,108 @@ namespace Yanki.Levels.DarkNestLevel
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
             var img = go.AddComponent<Image>();
-            img.color = CardBg;
-            var outline = go.AddComponent<Outline>();
-            outline.effectColor = new Color(0.42f, 0.90f, 1.0f, 0.72f);
-            outline.effectDistance = new Vector2(1.5f, -1.5f);
+            img.sprite = _cardFrameSprite;
+            img.type = Image.Type.Sliced;
+            img.color = Color.white;
             SetRect(go.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), size, Vector2.zero);
+            AddCornerBrackets(go.transform, 18f, 6f, new Color(0.45f, 0.88f, 1f, 0.72f));
             return go;
+        }
+
+        private GameObject CreateHudPlate(Transform parent, string name, Vector2 anchor, Vector2 size, Vector2 pos)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            var img = go.AddComponent<Image>();
+            img.sprite = _hudPlateSprite;
+            img.type = Image.Type.Sliced;
+            img.color = Color.white;
+            img.raycastTarget = false;
+            SetRect(go.GetComponent<RectTransform>(), anchor, anchor, size, pos);
+            return go;
+        }
+
+        private void AddTextShadow(Text t, Vector2? dist = null, Color? color = null)
+        {
+            if (t == null) return;
+            var s = t.gameObject.AddComponent<Shadow>();
+            s.effectColor = color ?? new Color(0f, 0f, 0f, 0.82f);
+            s.effectDistance = dist ?? new Vector2(0f, -1.5f);
+        }
+
+        private void AddCornerBrackets(Transform parent, float size, float inset, Color color)
+        {
+            float[] sx = { 0f, 1f, 0f, 1f };
+            float[] sy = { 1f, 1f, 0f, 0f };
+            float[] rx = { 1f, -1f, 1f, -1f };
+            float[] ry = { 1f, 1f, -1f, -1f };
+            for (int i = 0; i < 4; i++)
+            {
+                var c = new GameObject($"Corner_{i}");
+                c.transform.SetParent(parent, false);
+                var img = c.AddComponent<Image>();
+                img.sprite = _cornerSprite;
+                img.color = color;
+                img.raycastTarget = false;
+                var rt = img.rectTransform;
+                rt.anchorMin = new Vector2(sx[i], sy[i]);
+                rt.anchorMax = new Vector2(sx[i], sy[i]);
+                rt.pivot = new Vector2(0.5f, 0.5f);
+                rt.sizeDelta = new Vector2(size, size);
+                rt.anchoredPosition = new Vector2(sx[i] == 0f ? inset : -inset, sy[i] == 1f ? -inset : inset);
+                rt.localScale = new Vector3(rx[i], ry[i], 1f);
+            }
+        }
+
+        private void BuildHangingChains(Transform parent, float boardHalfHeight)
+        {
+            float[] xOffsets = { -118f, 118f };
+            foreach (float x in xOffsets)
+            {
+                for (int i = 0; i < 3; i++)
+                {
+                    var link = new GameObject("ChainLink");
+                    link.transform.SetParent(parent, false);
+                    var img = link.AddComponent<Image>();
+                    img.sprite = _whiteSprite;
+                    img.color = (i % 2 == 0) ? SteelBlue : new Color(0.08f, 0.16f, 0.28f, 0.95f);
+                    img.raycastTarget = false;
+                    var ol = link.AddComponent<Outline>();
+                    ol.effectColor = AbyssBlack;
+                    ol.effectDistance = new Vector2(1.5f, -1.5f);
+                    SetRect(img.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(10f, 18f), new Vector2(x, boardHalfHeight + 8f + i * 16f));
+                }
+            }
+        }
+
+        private void UpdateHeartIcons(int health, int maxHealth)
+        {
+            if (_heartsRow == null || maxHealth <= 0) return;
+            if (_lastMaxHealth != maxHealth)
+            {
+                for (int i = _heartsRow.transform.childCount - 1; i >= 0; i--)
+                    Destroy(_heartsRow.transform.GetChild(i).gameObject);
+
+                _heartIcons = new Image[maxHealth];
+                for (int i = 0; i < maxHealth; i++)
+                {
+                    var hGo = new GameObject($"Heart_{i}");
+                    hGo.transform.SetParent(_heartsRow.transform, false);
+                    var hImg = hGo.AddComponent<Image>();
+                    hImg.sprite = _heartFullSprite;
+                    hImg.raycastTarget = false;
+                    SetRect(hImg.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(26, 24), new Vector2(i * 32f, 0f));
+                    _heartIcons[i] = hImg;
+                }
+                _lastMaxHealth = maxHealth;
+            }
+
+            for (int i = 0; i < _heartIcons.Length; i++)
+            {
+                bool full = i < health;
+                _heartIcons[i].sprite = full ? _heartFullSprite : _heartEmptySprite;
+                _heartIcons[i].color = full ? Color.white : new Color(0.55f, 0.65f, 0.78f, 0.55f);
+            }
         }
 
         private Text CreateText(Transform parent, string name, string content, int fontSize, FontStyle style, Color color, TextAnchor align)
@@ -1034,25 +1273,31 @@ namespace Yanki.Levels.DarkNestLevel
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
             var img = go.AddComponent<Image>();
-            Color normal = primary ? new Color(0.06f, 0.28f, 0.56f, 0.94f) : new Color(0.03f, 0.14f, 0.30f, 0.88f);
-            img.color = normal;
+            img.sprite = primary ? _btnPrimarySprite : _btnNormalSprite;
+            img.type = Image.Type.Sliced;
+            img.color = Color.white;
+
             var outline = go.AddComponent<Outline>();
-            outline.effectColor = primary ? new Color(0.50f, 0.96f, 1.0f, 0.95f) : new Color(0.38f, 0.78f, 0.96f, 0.70f);
-            outline.effectDistance = new Vector2(primary ? 2f : 1.5f, primary ? -2f : -1.5f);
+            outline.effectColor = primary ? new Color(0.46f, 0.92f, 1.0f, 0.85f) : new Color(0.18f, 0.42f, 0.68f, 0.45f);
+            outline.effectDistance = new Vector2(1f, -1f);
 
             var btn = go.AddComponent<Button>();
-            var colors = btn.colors;
-            colors.normalColor = normal;
-            colors.highlightedColor = primary ? new Color(0.11f, 0.44f, 0.82f, 0.98f) : new Color(0.07f, 0.28f, 0.54f, 0.95f);
-            colors.pressedColor = new Color(0.18f, 0.60f, 0.94f, 1f);
-            colors.disabledColor = new Color(0.06f, 0.10f, 0.16f, 0.45f);
-            btn.colors = colors;
+            btn.transition = Selectable.Transition.SpriteSwap;
+            btn.targetGraphic = img;
+            btn.spriteState = new SpriteState
+            {
+                highlightedSprite = _btnHighlightSprite,
+                pressedSprite = _btnPressedSprite,
+                selectedSprite = primary ? _btnPrimarySprite : _btnHighlightSprite,
+                disabledSprite = _btnNormalSprite
+            };
             btn.onClick.AddListener(() => _controller?.PlayUiClick());
 
-            var txt = CreateText(go.transform, "Label", label, primary ? 26 : 21, FontStyle.Bold, IceBlue, TextAnchor.MiddleCenter);
+            var txt = CreateText(go.transform, "Label", label, primary ? 23 : 19, FontStyle.Bold, IceBlue, TextAnchor.MiddleCenter);
             SetRect(txt.rectTransform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             txt.rectTransform.offsetMin = Vector2.zero;
             txt.rectTransform.offsetMax = Vector2.zero;
+            AddTextShadow(txt, new Vector2(0f, -1.5f), new Color(0f, 0f, 0f, 0.85f));
             return btn;
         }
 
@@ -1127,7 +1372,9 @@ namespace Yanki.Levels.DarkNestLevel
             var bgGo = new GameObject(name + "_BG");
             bgGo.transform.SetParent(parent, false);
             var bgImg = bgGo.AddComponent<Image>();
-            bgImg.color = new Color(0.15f, 0.32f, 0.58f, 0.28f);
+            bgImg.sprite = _barFrameSprite;
+            bgImg.type = Image.Type.Sliced;
+            bgImg.color = Color.white;
             bgImg.raycastTarget = false;
             var bgRt = bgImg.rectTransform;
             bgRt.anchorMin = anchor;
@@ -1139,7 +1386,7 @@ namespace Yanki.Levels.DarkNestLevel
             var fillGo = new GameObject(name + "_Fill");
             fillGo.transform.SetParent(bgGo.transform, false);
             var fillImg = fillGo.AddComponent<Image>();
-            fillImg.sprite = _whiteSprite;
+            fillImg.sprite = _barFillSprite;
             fillImg.color = fillColor;
             fillImg.type = Image.Type.Filled;
             fillImg.fillMethod = Image.FillMethod.Horizontal;
@@ -1149,9 +1396,218 @@ namespace Yanki.Levels.DarkNestLevel
             var fillRt = fillImg.rectTransform;
             fillRt.anchorMin = Vector2.zero;
             fillRt.anchorMax = Vector2.one;
-            fillRt.offsetMin = Vector2.zero;
-            fillRt.offsetMax = Vector2.zero;
+            fillRt.offsetMin = new Vector2(2f, 2f);
+            fillRt.offsetMax = new Vector2(-2f, -2f);
             return fillImg;
+        }
+
+        private void BuildProceduralUiSprites()
+        {
+            _cardFrameSprite = MakeRivetedFrameSprite(48, 48, 12, AbyssBlack, ObsidianBg, MidnightSlate, SteelBlue, new Color(0.42f, 0.85f, 1f, 0.90f));
+            _hudPlateSprite = MakeBevelPanelSprite(24, 24, 6, AbyssBlack, new Color(0.025f, 0.055f, 0.11f, 0.88f), SteelBlue, new Color(0.32f, 0.68f, 0.92f, 0.72f));
+            _btnNormalSprite = MakeBevelPanelSprite(24, 24, 6, AbyssBlack, MidnightSlate, SteelBlue, new Color(0.28f, 0.56f, 0.82f, 0.85f));
+            _btnPrimarySprite = MakeBevelPanelSprite(24, 24, 6, AbyssBlack, RoyalBlue, new Color(0.26f, 0.62f, 0.94f, 1f), IceBlue);
+            _btnHighlightSprite = MakeBevelPanelSprite(24, 24, 6, AbyssBlack, new Color(0.11f, 0.30f, 0.54f, 0.98f), new Color(0.38f, 0.80f, 1f, 1f), IceBlue);
+            _btnPressedSprite = MakeBevelPanelSprite(24, 24, 6, AbyssBlack, new Color(0.02f, 0.06f, 0.14f, 0.98f), new Color(0.10f, 0.24f, 0.44f, 1f), SteelBlue);
+            _barFrameSprite = MakeBevelPanelSprite(16, 12, 3, AbyssBlack, new Color(0.015f, 0.032f, 0.072f, 0.95f), new Color(0.14f, 0.30f, 0.48f, 0.95f), new Color(0.24f, 0.48f, 0.70f, 0.75f));
+            _barFillSprite = MakeBarFillSprite();
+            _cornerSprite = MakeCornerBracketSprite();
+            _heartFullSprite = MakeHeartSprite(true);
+            _heartEmptySprite = MakeHeartSprite(false);
+            _emblemSprite = MakeSonarEmblemSprite();
+            _diamondSprite = MakeDiamondSprite();
+        }
+
+        private static Sprite MakeRivetedFrameSprite(int w, int h, int border, Color outer, Color bg, Color rim, Color bevel, Color rivetLight)
+        {
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+            tex.filterMode = FilterMode.Point;
+            tex.wrapMode = TextureWrapMode.Clamp;
+
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    int dx = Mathf.Min(x, w - 1 - x);
+                    int dy = Mathf.Min(y, h - 1 - y);
+                    // Cut tiny chamfered corners
+                    if (dx == 0 && dy == 0) { tex.SetPixel(x, y, Color.clear); continue; }
+
+                    Color c = bg;
+                    if (dx <= 1 || dy <= 1) c = outer;
+                    else if (dx == 2 || dy == 2) c = (y > h / 2 || x < w / 2) ? bevel : rim;
+                    else if (dx == 3 || dy == 3) c = rim;
+                    else if (dx == 5 || dy == 5) c = new Color(bevel.r * 0.55f, bevel.g * 0.55f, bevel.b * 0.55f, 0.85f);
+
+                    // Riveted corner metal caps
+                    bool inCornerCap = (dx < 9 && dy < 9);
+                    if (inCornerCap && dx >= 2 && dy >= 2)
+                    {
+                        if (dx == 8 || dy == 8) c = outer;
+                        else c = (dx <= 4 && dy <= 4) ? bevel : rim;
+
+                        // Pixel rivet stud at corner center
+                        if (dx >= 4 && dx <= 6 && dy >= 4 && dy <= 6)
+                        {
+                            c = (dx == 4 && dy == 4) ? rivetLight : outer;
+                            if (dx == 5 && dy == 5) c = rivetLight;
+                        }
+                    }
+
+                    tex.SetPixel(x, y, c);
+                }
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(border, border, border, border));
+        }
+
+        private static Sprite MakeBevelPanelSprite(int w, int h, int border, Color outer, Color fill, Color rim, Color topHighlight)
+        {
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+            tex.filterMode = FilterMode.Point;
+            tex.wrapMode = TextureWrapMode.Clamp;
+
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    int dx = Mathf.Min(x, w - 1 - x);
+                    int dy = Mathf.Min(y, h - 1 - y);
+                    if (dx == 0 && dy == 0) { tex.SetPixel(x, y, Color.clear); continue; }
+
+                    Color c = fill;
+                    if (dx == 0 || dy == 0 || dx == 1 || dy == 1) c = outer;
+                    else if (y == h - 3) c = topHighlight;
+                    else if (y == 2) c = new Color(outer.r + 0.03f, outer.g + 0.06f, outer.b + 0.12f, 1f);
+                    else if (dx == 2) c = rim;
+                    else if (y > h / 2)
+                    {
+                        c = Color.Lerp(fill, rim, 0.12f);
+                    }
+                    tex.SetPixel(x, y, c);
+                }
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(border, border, border, border));
+        }
+
+        private static Sprite MakeBarFillSprite()
+        {
+            var tex = new Texture2D(4, 8, TextureFormat.RGBA32, false);
+            tex.filterMode = FilterMode.Point;
+            for (int y = 0; y < 8; y++)
+            {
+                float shade = y >= 6 ? 1.0f : (y <= 1 ? 0.72f : 0.90f);
+                for (int x = 0; x < 4; x++)
+                    tex.SetPixel(x, y, new Color(shade, shade, shade, 1f));
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, 4, 8), new Vector2(0.5f, 0.5f));
+        }
+
+        private static Sprite MakeCornerBracketSprite()
+        {
+            string[] pattern =
+            {
+                "11111110",
+                "11111110",
+                "11000000",
+                "11011000",
+                "11010000",
+                "11000000",
+                "11000000",
+                "00000000"
+            };
+            return SpriteFromPattern(pattern, Color.white);
+        }
+
+        private static Sprite MakeHeartSprite(bool filled)
+        {
+            string[] pattern =
+            {
+                "00011011000",
+                "00122122100",
+                "01232222210",
+                "01222222210",
+                "01222222210",
+                "00122222100",
+                "00012221000",
+                "00001210000",
+                "00000100000"
+            };
+            int w = pattern[0].Length;
+            int h = pattern.Length;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+            tex.filterMode = FilterMode.Point;
+            for (int y = 0; y < h; y++)
+            {
+                string row = pattern[h - 1 - y];
+                for (int x = 0; x < w; x++)
+                {
+                    char ch = row[x];
+                    Color c = Color.clear;
+                    if (ch == '1') c = filled ? new Color(0.18f, 0.03f, 0.05f, 1f) : new Color(0.16f, 0.28f, 0.44f, 0.9f);
+                    else if (ch == '2') c = filled ? ThreatRed : new Color(0.06f, 0.12f, 0.22f, 0.65f);
+                    else if (ch == '3') c = filled ? new Color(1f, 0.72f, 0.70f, 1f) : new Color(0.14f, 0.24f, 0.38f, 0.5f);
+                    tex.SetPixel(x, y, c);
+                }
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f));
+        }
+
+        private static Sprite MakeSonarEmblemSprite()
+        {
+            const int s = 17;
+            var tex = new Texture2D(s, s, TextureFormat.RGBA32, false);
+            tex.filterMode = FilterMode.Point;
+            Vector2 center = new Vector2(8f, 8f);
+            for (int y = 0; y < s; y++)
+            {
+                for (int x = 0; x < s; x++)
+                {
+                    float d = Vector2.Distance(new Vector2(x, y), center);
+                    Color c = Color.clear;
+                    if (d <= 1.6f) c = new Color(1f, 1f, 1f, 1f);
+                    else if (Mathf.Abs(d - 4.0f) < 0.75f) c = new Color(0.75f, 0.95f, 1f, 0.95f);
+                    else if (Mathf.Abs(d - 7.0f) < 0.75f) c = new Color(0.40f, 0.78f, 1f, 0.78f);
+                    else if ((x == 8 && (y == 0 || y == 16)) || (y == 8 && (x == 0 || x == 16))) c = new Color(0.58f, 0.92f, 1f, 0.9f);
+                    tex.SetPixel(x, y, c);
+                }
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f));
+        }
+
+        private static Sprite MakeDiamondSprite()
+        {
+            string[] pattern =
+            {
+                "0001000",
+                "0011100",
+                "0111110",
+                "1111111",
+                "0111110",
+                "0011100",
+                "0001000"
+            };
+            return SpriteFromPattern(pattern, Color.white);
+        }
+
+        private static Sprite SpriteFromPattern(string[] pattern, Color color)
+        {
+            int w = pattern[0].Length;
+            int h = pattern.Length;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+            tex.filterMode = FilterMode.Point;
+            for (int y = 0; y < h; y++)
+            {
+                string row = pattern[h - 1 - y];
+                for (int x = 0; x < w; x++)
+                    tex.SetPixel(x, y, row[x] == '1' ? color : Color.clear);
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f));
         }
 
         private static void SetRect(RectTransform rt, Vector2 anchorMin, Vector2 anchorMax, Vector2 size, Vector2 anchoredPos)
