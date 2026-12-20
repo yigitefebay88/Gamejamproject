@@ -158,14 +158,12 @@ namespace Yanki.Levels.DarkNestLevel
             }
         }
 
+        /// <summary>
+        /// The F shout is silent by design: the pulse is read through the dot cloud only, so no
+        /// vocal clip and no echo returns are played. Kept as a no-op so every caller stays valid.
+        /// </summary>
         public void PlayHumanShout(PulseReport report)
         {
-            if (IsMuted) return;
-            _sfxSource.panStereo = 0f;
-            _sfxSource.pitch = Random.Range(0.94f, 1.06f);
-            _sfxSource.PlayOneShot(_humanShoutClip, 0.72f);
-
-            ScheduleEchoes(report);
         }
 
         public void PlayWideShout(PulseReport report)
