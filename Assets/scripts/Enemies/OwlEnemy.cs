@@ -894,14 +894,16 @@ namespace Yanki.Enemies
                     if (_player != null)
                     {
                         Vector3 playerCenter = _player.transform.position + Vector3.up * 0.9f;
-                        float distToPlayer = Vector3.Distance(transform.position, playerCenter);
+                        Vector3 toPlayer = transform.position - playerCenter;
+                        float distToPlayer = toPlayer.magnitude;
+                        float horizDist = new Vector2(toPlayer.x, toPlayer.z).magnitude;
                         if (distToPlayer < playerDetectRadius + 4f)
                         {
                             _lastHeardPos = _player.transform.position + Vector3.up * 1.45f;
                             _alertMemoryTimer = Mathf.Max(_alertMemoryTimer, 4.5f);
                         }
 
-                        if (distToPlayer <= attackRadius && _player.TakeDamageFromOwl(transform.position))
+                        if (horizDist <= attackRadius && Mathf.Abs(toPlayer.y) <= 2.2f && _player.TakeDamageFromOwl(transform.position))
                         {
                             // Slight swoop pullback after landing a strike
                             Vector3 away = transform.position - _player.transform.position;
