@@ -384,23 +384,37 @@ namespace Yanki.Levels.DarkNestLevel
         {
             if (blackOccluderMaterial == null)
             {
-                Shader s = Shader.Find("BatEcho/BlackOccluder");
-                if (s == null) s = Shader.Find("Universal Render Pipeline/Unlit");
-                blackOccluderMaterial = new Material(s) { name = "Runtime_BlackOccluder" };
-                blackOccluderMaterial.SetColor("_BaseColor", Color.black);
+                blackOccluderMaterial = CreateRuntimeMaterial("BatEcho/BlackOccluder", "Runtime_BlackOccluder");
+                if (blackOccluderMaterial != null) blackOccluderMaterial.SetColor("_BaseColor", Color.black);
             }
             if (sonarDotMaterial == null)
             {
-                Shader s = Shader.Find("BatEcho/SonarDot");
-                if (s == null) s = Shader.Find("Universal Render Pipeline/Unlit");
-                sonarDotMaterial = new Material(s) { name = "Runtime_SonarDot" };
+                sonarDotMaterial = CreateRuntimeMaterial("BatEcho/SonarDot", "Runtime_SonarDot");
             }
             if (waveRingMaterial == null)
             {
-                Shader s = Shader.Find("BatEcho/WaveRing");
-                if (s == null) s = Shader.Find("Universal Render Pipeline/Unlit");
-                waveRingMaterial = new Material(s) { name = "Runtime_WaveRing" };
+                waveRingMaterial = CreateRuntimeMaterial("BatEcho/WaveRing", "Runtime_WaveRing");
             }
+        }
+
+        /// <summary>
+        /// Builds a runtime material from a project shader, falling back through the built-in
+        /// shaders that always ship with a player build. Shader.Find returns null in a build when
+        /// the shader was stripped, and passing that null to the Material constructor throws and
+        /// aborts SetupLevel, which leaves the player on a black screen.
+        /// </summary>
+        private static Material CreateRuntimeMaterial(string shaderName, string materialName)
+        {
+            Shader s = Shader.Find(shaderName);
+            if (s == null) s = Shader.Find("Universal Render Pipeline/Unlit");
+            if (s == null) s = Shader.Find("Sprites/Default");
+            if (s == null) s = Shader.Find("Unlit/Color");
+            if (s == null)
+            {
+                Debug.LogError($"[DarkNest] Shader bulunamadi: {shaderName}. Materyal olusturulamadi.");
+                return null;
+            }
+            return new Material(s) { name = materialName };
         }
 
         public void StartLevel()
