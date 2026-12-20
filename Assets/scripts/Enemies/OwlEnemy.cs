@@ -893,19 +893,21 @@ namespace Yanki.Enemies
                     _alertMemoryTimer -= dt;
                     if (_player != null)
                     {
-                        float distToPlayer = Vector3.Distance(transform.position, _player.transform.position);
+                        Vector3 playerCenter = _player.transform.position + Vector3.up * 0.9f;
+                        float distToPlayer = Vector3.Distance(transform.position, playerCenter);
                         if (distToPlayer < playerDetectRadius + 4f)
                         {
                             _lastHeardPos = _player.transform.position + Vector3.up * 1.45f;
                             _alertMemoryTimer = Mathf.Max(_alertMemoryTimer, 4.5f);
                         }
 
-                        if (distToPlayer <= attackRadius)
+                        if (distToPlayer <= attackRadius && _player.TakeDamageFromOwl(transform.position))
                         {
-                            _player.TakeDamageFromOwl(transform.position);
-                            // Slight swoop pullback after striking
-                            Vector3 away = (transform.position - _player.transform.position).normalized;
-                            transform.position += away * 2.2f + Vector3.up * 1.2f;
+                            // Slight swoop pullback after landing a strike
+                            Vector3 away = transform.position - _player.transform.position;
+                            away.y = 0f;
+                            if (away.sqrMagnitude < 0.001f) away = -transform.forward;
+                            transform.position += away.normalized * 2.2f + Vector3.up * 0.55f;
                             ClampAboveGround();
                             _alertMemoryTimer = 3.5f;
                         }
@@ -981,6 +983,8 @@ namespace Yanki.Enemies
                 RaycastHit h = _groundHits[i];
                 if (h.collider == null) continue;
                 if (h.collider.GetComponentInParent<OwlEnemy>() == this) continue;
+                // Ignore the player so flying over them never lifts the owl above attack range.
+                if (h.collider.GetComponentInParent<PlayerController>() != null) continue;
                 // Only surfaces below the owl count as floor, never ceilings above it.
                 if (h.point.y > p.y + 0.15f) continue;
                 if (h.point.y > floorY) floorY = h.point.y;
